@@ -1,5 +1,5 @@
 // 防ぎょ図ナビ：一度開いたら、電波がなくても動くようにする
-var CACHE='bogyozu-navi-fdc89c1251';
+var CACHE='bogyozu-navi-0f37839e85';
 var FILES=['./'].concat(["index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png"].map(function(f){return './'+f}));
 self.addEventListener('install',function(e){e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(FILES)}).then(function(){return self.skipWaiting()}))});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k.indexOf('bogyozu-navi-')===0&&k!==CACHE}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});

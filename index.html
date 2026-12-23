@@ -119,7 +119,7 @@ const $=i=>document.getElementById(i),cv=$('map'),cx=cv.getContext('2d');
 const MODES=[{n:'タンク車',s:'2.5m以上',k:3},{n:'ST車',s:'2m以上',k:2},{n:'搬送車',s:'1.8m以上',k:1},{n:'徒歩',s:'すべての道',k:0}];
 const LV=['徒歩だけ（1.8m未満ほか）','搬送車（1.8〜2m）','2〜2.5m','2.5m以上','高速道路'];
 const COL=['#7CC98F','#C7A2E8','#FFBE73','#FFFFFF','#CFCFCF'];
-const cfg=Object.assign({mode:0,voice:true,michi:true,masu:true,shisetsu:true,sen:true},JSON.parse(localStorage.getItem('bogyozu_cfg')||'{}'));
+const cfg=Object.assign({mode:0,voice:true,michi:true,masu:true,jutaku:true,shisetsu:true,sen:true},JSON.parse(localStorage.getItem('bogyozu_cfg')||'{}'));
 const save=()=>localStorage.setItem('bogyozu_cfg',JSON.stringify(cfg));
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let toastT;function toast(s,ms=3500){const t=$('toast');t.textContent=s;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,ms)}
@@ -148,6 +148,9 @@ const dofun=(v,a,b)=>{const s=v<0?b:a;v=Math.abs(v);let d=Math.floor(v),m=((v-d)
 const llTxt=(a,o)=>a.toFixed(5)+', '+o.toFixed(5),dfTxt=(a,o)=>dofun(a,'N','S')+' '+dofun(o,'E','W');
 
 /* ===== 地図データ ===== */
+/* 住宅地図のページ（枠と番号は地図データの方に入っている。古い地図データには無い） */
+let JU=[];
+function juta(lat,lon){const q=px(lat,lon),a=JU.filter(j=>j.p.every((a,i)=>{const b=j.p[(i+1)%4];return(b[0]-a[0])*(q[1]-a[1])-(b[1]-a[1])*(q[0]-a[0])>=0})).map(j=>j.n);return a.length?'住宅地図 '+a.join('・')+'ページ':''}
 let H=null,BUF,OFF,T,G,E,N,adj,hash,buckets,POI,SEN,KYO,TAKE;
 const HC=48;                                                     // 道を探すための升（画素）
 function unpack(a){const r=new Float64Array(a.length);let x=0,y=0;for(let i=0;i<a.length;i+=2){x+=a[i];y+=a[i+1];const p=px(y/1e6,x/1e6);r[i]=p[0];r[i+1]=p[1]}return r}
@@ -169,6 +172,7 @@ function open_(buf){
   const s=lv+(h.fu[i]&1?5:lv>=3&&h.hi[i]===3?(lv===3?6:0):0),p=b.p[s]||(b.p[s]=new Path2D());
   for(let k=0;k<c.length;k+=2){const x=c[k]-b.x,y=c[k+1]-b.y;k?p.lineTo(x,y):p.moveTo(x,y);b.bb=[Math.min(b.bb[0],x),Math.min(b.bb[1],y),Math.max(b.bb[2],x),Math.max(b.bb[3],y)]}});
  POI=[];for(const g in h.poi)for(const[k,nm,x,y]of h.poi[g])POI.push({g,k,n:nm,ll:[y/1e6,x/1e6],p:px(y/1e6,x/1e6)});
+ JU=(h.jutaku||[]).map(([n,q])=>({n,p:[0,2,4,6].map(i=>px(q[i+1]/1e6,q[i]/1e6))}));
  SEN=h.sen.map(unpack);KYO=h.kyokai.map(unpack);
  const g=h.grid;G={...g,set:new Set(g.masu),k:[]};for(let i=0;i<g.kado.length;i+=2)G.k.push(px(g.kado[i+1]/1e6,g.kado[i]/1e6));
  const a=px(h.bbox[3],h.bbox[0]),b=px(h.bbox[1],h.bbox[2]);TAKE=[a[0],a[1],b[0],b[1]];
@@ -209,6 +213,8 @@ function paint(){
   st(4,COL[4],hw);st(9,'#8A8A8A',hw+1.6);st(3,'#8A8A8A',w+1.6);st(9,COL[3],hw);st(3,COL[3],w);st(2,COL[2],w);st(1,COL[1],w);st(6,COL[1],w,[7,4]);st(0,'#3E9E58',w*.8,[5,3.500]);
   cx.setLineDash([]);cx.setTransform(DPR,0,0,DPR,0,0)}
  /* 市の境・升・送電線 */
+ if(cfg.jutaku)for(const j of JU){const s=j.p.map(toS);if(s[2][0]<0||s[2][1]<0||s[0][0]>W||s[0][1]>Hh)continue;
+  cx.strokeStyle='rgba(200,0,120,.75)';cx.lineWidth=2;cx.beginPath();cx.moveTo(...s[3]);cx.lineTo(...s[0]);cx.lineTo(...s[1]);cx.lineTo(...s[2]);cx.closePath();cx.stroke()}
  cx.strokeStyle='#1F3A8A';cx.lineWidth=2;cx.setLineDash([9,4]);KYO.forEach(c=>{line(c);cx.stroke()});cx.setLineDash([]);
  if(cfg.masu&&V.z>=12.2){const n=G.nc+1;cx.strokeStyle='rgba(20,20,20,.55)';cx.lineWidth=.8;cx.beginPath();
   for(const i of G.set){const r=Math.floor(i/G.nc),c=i%G.nc,p=toS(G.k[r*n+c]),q=toS(G.k[(r+1)*n+c+1]);if(q[0]<0||q[1]<0||p[0]>W||p[1]>Hh)continue;const u=toS(G.k[r*n+c+1]),v=toS(G.k[(r+1)*n+c]);cx.moveTo(...p);cx.lineTo(...u);cx.lineTo(...q);cx.lineTo(...v);cx.closePath()}cx.stroke();
@@ -232,6 +238,9 @@ function paint(){
   if(r>12){cx.beginPath();cx.arc(q[0],q[1],r,0,7);cx.fillStyle='rgba(11,87,208,.13)';cx.fill();cx.strokeStyle='rgba(11,87,208,.5)';cx.lineWidth=1;cx.stroke()}
   if(M.dir!=null&&!old){cx.save();cx.translate(...q);cx.rotate(M.dir*D2R);cx.beginPath();cx.moveTo(0,-27);cx.lineTo(10,-9);cx.lineTo(-10,-9);cx.closePath();cx.fillStyle='#0B57D0';cx.fill();cx.strokeStyle='#fff';cx.lineWidth=2;cx.stroke();cx.restore()}
   cx.beginPath();cx.arc(q[0],q[1],10,0,7);cx.fillStyle=old?'#8A949C':'#0B57D0';cx.fill();cx.strokeStyle='#fff';cx.lineWidth=3;cx.stroke()}
+ /* 住宅地図のページ番号。枠の見えている部分の左上に出す */
+ if(cfg.jutaku){const top=($('navi').hidden?$('head'):$('navi')).offsetHeight;for(const j of JU){const a=j.p.map(toS),l=Math.max(0,a[0][0]),t=Math.max(top,a[0][1]),w=Math.min(W,a[1][0])-l,h=Math.min(Hh,a[2][1])-t,f=V.z<13.5?15:22;
+  if(w>f*j.n.length*.7+6&&h>f+4)text(j.n,l+6,t+f*.7+(V.z>=13.8?14:2),'700 '+f+'px','#C80078','left')}}
  /* 目盛り */
  const L=[50,100,200,300,500,1000,2000,3000,5000].filter(v=>v/mpp(V.y)*s<120).pop()||50;$('ruler').firstChild.style.width=L/mpp(V.y)*s+'px';$('rt').textContent=L<1000?L+'m':L/1000+'km'}
 
@@ -331,7 +340,7 @@ function onPos(e){const c=e.coords,first=!M;M={ll:[c.latitude,c.longitude],p:px(
  showPos();if(H){const inb=M.p[0]>TAKE[0]&&M.p[0]<TAKE[2]&&M.p[1]>TAKE[1]&&M.p[1]<TAKE[3];
   if(follow){if(inb)first?go(M.p,15.5):go(M.p,0,NV?-Hh*.2:0);else if(first){setFollow(false);toast('現在地は、この地図の範囲の外です',5000)}}
   if(NV)navStep();else if(P&&R===null&&first)place(P)}draw()}
-function showPos(){if(!M)return;$('np').textContent=masu(...M.ll)+'　'+llTxt(...M.ll)+'　±'+Math.round(M.acc)+'m'+(Date.now()-M.at>20000?'（位置が取れていません）':'');const old=Date.now()-M.at>20000;$('cell').textContent=masu(...M.ll);$('pos').innerHTML=`${llTxt(...M.ll)}　±${Math.round(M.acc)}m<small>${old?Math.round((Date.now()-M.at)/1000)+'秒前の位置（いまは取れていません）':dfTxt(...M.ll)}</small>`}
+function showPos(){if(!M)return;$('np').textContent=masu(...M.ll)+'　'+llTxt(...M.ll)+'　±'+Math.round(M.acc)+'m'+(Date.now()-M.at>20000?'（位置が取れていません）':'');const old=Date.now()-M.at>20000;$('cell').textContent=masu(...M.ll);$('pos').innerHTML=`${llTxt(...M.ll)}　±${Math.round(M.acc)}m<small>${old?Math.round((Date.now()-M.at)/1000)+'秒前の位置（いまは取れていません）':[juta(...M.ll),dfTxt(...M.ll)].filter(Boolean).join('　')}</small>`}
 setInterval(()=>{if(M&&Date.now()-M.at>20000){showPos();draw()}},5000);
 
 /* ===== 場所の画面 ===== */
@@ -341,7 +350,7 @@ function tap(x,y){if(NV)return;let b=null,bd=24;for(const p of POI){if(p.g==='�
  if(b)place({p:b.p,ll:b.ll,n:b.n||b.k,k:b.n?b.k:''});else{const w=toW(x,y);place({p:w,ll:geo(...w)})}}
 function gmap(q,mode){const g=geo(...q);return'https://www.google.com/maps/dir/?api=1&destination='+g[0].toFixed(6)+','+g[1].toFixed(6)+'&travelmode='+(MODES[mode].k?'driving':'walking')}
 function place(o,keep){
- P=o;const c=masu(...o.ll),far=M?dist(M.p,o.p):0;R=null;let h=`<h2>${o.n?esc(o.n):'升 '+c}</h2><div class="sub">${[o.k&&esc(o.k),o.n&&'升 '+c,M&&'現在地から'+HOI[Math.round(brg(M.p,o.p)/45)%8]+'へ直線'+fm(far)].filter(Boolean).join('　')}</div>
+ P=o;const c=masu(...o.ll),far=M?dist(M.p,o.p):0;R=null;let h=`<h2>${o.n?esc(o.n):'升 '+c}</h2><div class="sub">${[o.k&&esc(o.k),o.n&&'升 '+c,juta(...o.ll),M&&'現在地から'+HOI[Math.round(brg(M.p,o.p)/45)%8]+'へ直線'+fm(far)].filter(Boolean).join('　')}</div>
  <div class="num sel" style="margin-top:4px">${llTxt(...o.ll)}<br><span class="sub">${dfTxt(...o.ll)}</span></div>
  <div class="modes">${MODES.map((m,i)=>`<button data-m="${i}" class="${i===cfg.mode?'on':''}">${m.n}<small>${m.s}</small></button>`).join('')}</div>`;
  let r=M?route(M.p,o.p,cfg.mode):route(null,o.p,cfg.mode==3?0:cfg.mode),note='',ok=false;
@@ -360,7 +369,7 @@ function place(o,keep){
  sheet(h);
  $('sheet').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{cfg.mode=+b.dataset.m;save();place(P)});
  $('go').onclick=startNav;$('gm').onclick=()=>window.open(gmap(gt,cfg.mode),'_blank','noopener');
- $('sh').onclick=async()=>{const t=`${o.n?o.n+' ':''}升 ${c}\n${llTxt(...o.ll)}\n${dfTxt(...o.ll)}`;try{if(navigator.share)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);toast('コピーしました')}}catch(e){if(e.name!=='AbortError')toast('送れませんでした')}};
+ $('sh').onclick=async()=>{const t=`${o.n?o.n+' ':''}升 ${c}${juta(...o.ll)?'\n'+juta(...o.ll):''}\n${llTxt(...o.ll)}\n${dfTxt(...o.ll)}`;try{if(navigator.share)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);toast('コピーしました')}}catch(e){if(e.name!=='AbortError')toast('送れませんでした')}};
  setFollow(false);const b=$('sheet').offsetHeight;if(R)fit(R.ps.concat([o.p]),b);else go(o.p,14.5,b)}
 
 /* ===== 案内 ===== */
@@ -389,24 +398,25 @@ $('bLoc').onclick=locate;
 $('bVoice').onclick=()=>{cfg.voice=!cfg.voice;save();voiceUI();toast(cfg.voice?'音声案内：入':'音声案内：切');if(!cfg.voice&&window.speechSynthesis)speechSynthesis.cancel()};
 function voiceUI(){$('bVoice').classList.toggle('on',cfg.voice);$('bVoice').querySelector('.v1').style.display=cfg.voice?'':'none';$('bVoice').querySelector('.v0').style.display=cfg.voice?'none':''}voiceUI();
 $('bRoute').onclick=()=>{if(NV)return endNav('案内を終わりました');if(P&&$('sheet').hidden)return place(P);toast('地図の行きたい場所を押してください')};
-$('bFind').onclick=()=>{sheet(`<h2>場所を探す</h2><input id="q" inputmode="text" placeholder="升（M-34）・施設の名前・緯度, 経度" autocomplete="off"><div class="chips">${[['水利','水利'],['ヘリ','ヘリポート'],['施設','施設'],['鉄塔','鉄塔']].map(c=>`<button data-c="${c[0]}">近くの${c[1]}</button>`).join('')}</div><ul class="list" id="ls"></ul>`,1);
+$('bFind').onclick=()=>{sheet(`<h2>場所を探す</h2><input id="q" inputmode="text" placeholder="升（M-34）・住宅地図14・施設名・緯度,経度" autocomplete="off"><div class="chips">${[['水利','水利'],['ヘリ','ヘリポート'],['施設','施設'],['鉄塔','鉄塔']].map(c=>`<button data-c="${c[0]}">近くの${c[1]}</button>`).join('')}</div><ul class="list" id="ls"></ul>`,1);
  const list=a=>{const o=M&&masu(...M.ll)!=='範囲外'?M.p:[V.x,V.y];a=a.map(p=>[dist(o,p.p),p]).sort((x,y)=>x[0]-y[0]).slice(0,30);$('ls').innerHTML=a.length?a.map(([d,p],i)=>`<li><button data-i="${i}"><span>${esc(p.n||p.k)} <small>${p.n?esc(p.k)+'・':''}${masu(...p.ll)}</small></span><b class="num">${fm(d)}</b></button></li>`).join(''):'<li class="sub" style="padding:10px 0">見つかりません</li>';
   $('ls').querySelectorAll('button').forEach(b=>b.onclick=()=>{const p=a[b.dataset.i][1];place({p:p.p,ll:p.ll,n:p.n||p.k,k:p.n?p.k:''})})};
  $('sheet').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>list(POI.filter(p=>p.g===b.dataset.c||b.dataset.c==='水利'&&p.g==='本部')));
  const one=(t,o)=>{$('ls').innerHTML=`<li><button><span>${esc(t)}</span><b>開く</b></button></li>`;const b=$('ls').querySelector('button');b.onclick=()=>place(o);return b};
  const run=()=>{const v=$('q').value.normalize('NFKC').trim();$('ls').innerHTML='';if(!v)return null;
   let m=v.match(/^([A-Za-z]{1,2})[-ー−‐ ]?(\d{1,2})$/);if(m){const t=m[1].toUpperCase()+'-'+m[2],c=G.col.indexOf(m[1].toUpperCase()),r=+m[2]-1-G.r0;if(c>=0&&r>=0&&r<G.nr&&G.set.has(r*G.nc+c)){const n=G.nc+1,a=G.k[r*n+c],b=G.k[(r+1)*n+c+1],p=[(a[0]+b[0])/2,(a[1]+b[1])/2];return one('升 '+t+' の中心',{p,ll:geo(...p),n:'升 '+t+' の中心'})}}
+  m=v.match(/^(?:住宅地図|ゼンリン|ページ|P)?\s*(\d{1,2})\s*(?:ページ|頁)?$/i);if(m){const j=JU.find(j=>j.n===String(+m[1]));if(j){const p=[(j.p[0][0]+j.p[2][0])/2,(j.p[0][1]+j.p[2][1])/2],t='住宅地図 '+j.n+'ページ'+' の中心';return one(t,{p,ll:geo(...p),n:t})}}
   m=v.match(/^N?\s*(\d{2}\.\d+)[\s,、]+E?\s*(\d{3}\.\d+)$/i);if(m){const ll=[+m[1],+m[2]];if(masu(...ll)==='範囲外'){$('ls').innerHTML='<li class="sub" style="padding:10px 0">この地図の範囲の外です</li>';return null}return one(llTxt(...ll),{p:px(...ll),ll})}
   list(POI.filter(p=>(p.n+p.k).normalize('NFKC').includes(v)));return null};
  $('q').oninput=run;$('q').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();const b=run();b?b.click():$('q').blur()}}};
 $('bLeg').onclick=()=>{const l=(c,w,d,o)=>`<svg width="46" height="16">${o?`<path d="M0 8H46" stroke="#8A8A8A" stroke-width="${w+2}"/>`:''}<path d="M0 8H46" stroke="${c}" stroke-width="${w}" ${d?`stroke-dasharray="${d}"`:''}/></svg>`;
  sheet(`<h2>凡例</h2><h3>道（道幅の目安）</h3>${[[l('#fff',6,0,1),LV[3]],[l(COL[2],6),LV[2]],[l(COL[1],6),LV[1]],[l(COL[1],6,'9 5'),'搬送車（幅のデータなし）'],[l('#3E9E58',5,'6 4'),LV[0]],[l(COL[4],8),'高速道路（道順には使わない）']].map(x=>`<div class="lg">${x[0]}${x[1]}</div>`).join('')}
  <h3>道順</h3>${[[l('#0B57D0',7),'車で行く道'],[l('#1B6E3C',6,'2 7'),'徒歩で行く道'],[l('#8A2A2C',5,'2 5'),'道のない所（直線）']].map(x=>`<div class="lg">${x[0]}${x[1]}</div>`).join('')}
- <h3>そのほか</h3>${[[l('#F4511E',2,'12 4'),'送電線（▲は鉄塔）'],[l('#1F3A8A',2,'9 4'),'市の境']].map(x=>`<div class="lg">${x[0]}${x[1]}</div>`).join('')}<div class="lg">${Object.entries({...PM,'福祉施設':['#7B1FA2','福']}).map(([k,v])=>`<span style="white-space:nowrap"><b style="background:${v[0]};color:#fff;border-radius:4px;padding:1px 5px;font-size:13px">${v[1]}</b> ${k}</span>`).join('　').replace(/^/,'<span style="line-height:2.1">')}</span></div>`,1)};
+ <h3>そのほか</h3>${[[l('#F4511E',2,'12 4'),'送電線（▲は鉄塔）'],[l('#1F3A8A',2,'9 4'),'市の境'],...(JU.length?[[l('#C80078',2.5),'住宅地図（1:4,000）のページ']]:[])].map(x=>`<div class="lg">${x[0]}${x[1]}</div>`).join('')}<div class="lg">${Object.entries({...PM,'福祉施設':['#7B1FA2','福']}).map(([k,v])=>`<span style="white-space:nowrap"><b style="background:${v[0]};color:#fff;border-radius:4px;padding:1px 5px;font-size:13px">${v[1]}</b> ${k}</span>`).join('　').replace(/^/,'<span style="line-height:2.1">')}</span></div>`,1)};
 $('bSet').onclick=()=>{const t=(k,n)=>`<label class="tg">${n}<input type="checkbox" data-k="${k}" ${cfg[k]?'checked':''}></label>`;
- sheet(`<h2>設定</h2>${t('michi','道の色分け')}${t('masu','300mの升')}${t('shisetsu','水利・施設')}${t('sen','送電線・鉄塔')}${t('voice','音声案内')}
+ sheet(`<h2>設定</h2>${t('michi','道の色分け')}${t('masu','300mの升')}${JU.length?t('jutaku','住宅地図のページ'):''}${t('shisetsu','水利・施設')}${t('sen','送電線・鉄塔')}${t('voice','音声案内')}
  <h3>地図データ</h3><div class="sub">${esc(H.shi)}　${esc(H.made)} 作成</div><div class="row"><label class="btn">新しい地図データに入れ替える<input type="file" id="f2" hidden></label></div><div class="row"><button class="btn r" id="del">この端末から地図データを消す</button></div><p class="sub" id="m2"></p>
- <h3>使うときの注意</h3><ul class="sub" style="padding-left:1.2em;margin:4px 0"><li>地図データは本部内だけで使い、外へ配らない。</li><li>道順は道幅だけで選んだ目安。ゲート・一方通行・坂・曲がり角・橋の強さ・崩れは見ていない。</li><li>山の中では現在地が数十mずれることがある（±の数字を見る）。</li><li>画面を消すか別のアプリに移ると、案内は止まる。</li><li>「Googleマップ」を押すと通信が要り、行き先の緯度経度が Google に渡る。ほかの機能は通信しない。</li></ul>
+ <h3>使うときの注意</h3><ul class="sub" style="padding-left:1.2em;margin:4px 0"><li>地図データは本部内だけで使い、外へ配らない。</li><li>道順は道幅だけで選んだ目安。ゲート・一方通行・坂・曲がり角・橋の強さ・崩れは見ていない。</li>${H.jutaku_hosoku?`<li>${esc(H.jutaku_hosoku)}。</li>`:''}<li>山の中では現在地が数十mずれることがある（±の数字を見る）。</li><li>画面を消すか別のアプリに移ると、案内は止まる。</li><li>「Googleマップ」を押すと通信が要り、行き先の緯度経度が Google に渡る。ほかの機能は通信しない。</li></ul>
  <h3>出典</h3><div class="sub">${H.shutten.map(esc).join('<br>')}</div>`,1);
  $('sheet').querySelectorAll('[data-k]').forEach(b=>b.onchange=()=>{cfg[b.dataset.k]=b.checked;save();voiceUI();draw()});
  $('f2').onchange=e=>e.target.files[0]&&load(e.target.files[0],s=>$('m2')&&($('m2').textContent=s)).then(()=>{if($('m2')&&$('m2').textContent.startsWith('読み込んで'))close_()});
