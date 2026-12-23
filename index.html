@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>防ぎょ図ナビ</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#132A3A">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="防ぎょ図ナビ">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<!-- 本体には地図の中身を入れない。地図データ（.dat）は 09_make_app.py で作り、端末で読み込む -->
+<style>
+:root{--navy:#132A3A;--red:#C6373A;--line:#CBD3DA;--ink:#15202B;--sub:#51606D;--go:#0B57D0;--bot:env(safe-area-inset-bottom,0px);--top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;font:16px/1.5 -apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;color:var(--ink);background:#fff}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+#map{position:fixed;inset:0;width:100%;height:100%;touch-action:none;background:#f3f3f0}
+#head{position:fixed;top:0;left:0;right:0;z-index:5;background:var(--navy);color:#fff;padding:calc(6px + var(--top)) 12px 7px;display:flex;align-items:center;gap:12px;min-height:58px}
+#cell{font-size:26px;font-weight:700;line-height:1.1;min-width:74px}
+#pos{flex:1;font-size:14px;line-height:1.35;font-variant-numeric:tabular-nums}
+#pos small{display:block;color:#C4D2DC;font-size:12.5px}
+#navi{position:fixed;top:0;left:0;right:0;z-index:6;background:var(--go);color:#fff;padding:calc(8px + var(--top)) 12px 9px;display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px}
+#np{flex-basis:100%;font-size:14px;font-variant-numeric:tabular-nums;border-top:1px solid rgba(255,255,255,.35);padding-top:4px;margin-top:3px}
+#navi>div:nth-child(2){flex:1;min-width:0}
+#navi svg{width:52px;height:52px;flex:none}
+#nd{font-size:27px;font-weight:700;line-height:1.15}
+#nt{font-size:16px;line-height:1.3}
+#navi .r{margin-left:auto;text-align:right;font-size:13px;line-height:1.4;flex:none}
+#navi .r b{font-size:19px;display:block}
+#navi.w{background:#1B6E3C}
+#navi.x{background:#8A2A2C}
+#side{position:fixed;right:10px;z-index:4;display:flex;flex-direction:column;gap:10px;bottom:calc(84px + var(--bot))}
+.fab{width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.28);display:grid;place-items:center;padding:0}
+.fab svg{width:26px;height:26px}
+.fab.on{background:var(--go);color:#fff;border-color:var(--go)}
+#ruler{position:fixed;left:10px;z-index:3;bottom:calc(84px + var(--bot));font-size:12px;pointer-events:none;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+#ruler i{display:block;height:6px;border:2px solid #111;border-top:0}
+#cr{font-size:10.5px;color:#222;background:rgba(255,255,255,.75);padding:0 3px;border-radius:2px}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:4;background:var(--navy);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:var(--bot)}
+#bar button{height:64px;border:0;background:none;color:#fff;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+#bar svg{width:25px;height:25px}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:10;background:#fff;border-radius:14px 14px 0 0;box-shadow:0 -3px 14px rgba(0,0,0,.28);padding:14px 16px calc(14px + var(--bot));max-height:72%;overflow:auto;overscroll-behavior:contain}
+#sheet.full{max-height:88%}
+#sheet h2{margin:0;font-size:21px;line-height:1.3;padding-right:46px;text-wrap:balance}
+#x{position:absolute;right:8px;top:8px;width:44px;height:44px;border:0;background:none;font-size:26px;line-height:1;color:var(--sub)}
+.sub{color:var(--sub);font-size:14px}
+.num{font-variant-numeric:tabular-nums}
+.sel{user-select:text;-webkit-user-select:text}
+.modes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0 10px}
+.modes button{min-height:52px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:15px;line-height:1.2;padding:4px 2px}
+.modes small{display:block;font-size:11.5px;color:var(--sub)}
+.modes .on{background:var(--navy);border-color:var(--navy);color:#fff}.modes .on small{color:#C4D2DC}
+.legs{margin:0 0 4px;padding:0;list-style:none}
+.legs li{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:16px}
+.legs b{margin-left:auto;font-variant-numeric:tabular-nums;font-size:18px}
+.legs i{width:34px;height:0;border-top:6px solid var(--go);flex:none}
+.legs .W i{border-top:6px dotted #1B6E3C}.legs .X i{border-top:4px dotted #8A2A2C}
+.warn{background:#FFF1DC;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:14px;line-height:1.5}
+.row{display:flex;gap:8px;margin-top:10px}
+.btn{flex:1;min-height:50px;border-radius:8px;border:1px solid var(--line);background:#fff;padding:6px 10px;font-size:15px;line-height:1.25}
+.btn.p{background:var(--go);border-color:var(--go);color:#fff;font-weight:700;font-size:18px}
+.btn.r{color:var(--red);border-color:var(--red)}
+.btn:disabled{opacity:.45}
+label.btn{display:grid;place-items:center;cursor:pointer}
+#q{width:100%;min-height:50px;font-size:17px;border:1px solid var(--line);border-radius:8px;padding:0 12px;margin-top:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.chips button{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:#fff;font-size:15px}
+.list{list-style:none;margin:0;padding:0}
+.list button{display:flex;width:100%;text-align:left;gap:10px;align-items:baseline;border:0;border-top:1px solid #E6EAED;background:none;padding:11px 0;min-height:48px}
+.list span{flex:1}.list small{color:var(--sub)}
+.lg{display:flex;align-items:center;gap:12px;padding:5px 0;font-size:15px}.lg svg{flex:none}
+.tg{display:flex;align-items:center;justify-content:space-between;min-height:48px;border-top:1px solid #E6EAED}
+.tg input{width:26px;height:26px;accent-color:var(--go)}
+h3{font-size:16px;margin:18px 0 4px}
+#first{position:fixed;inset:0;z-index:20;background:#fff;overflow:auto;padding:calc(28px + var(--top)) 22px 40px}
+#first h1{font-size:27px;margin:0 0 6px}
+#first ol{padding-left:1.4em}#first li{margin:8px 0}
+#first>div{max-width:520px;margin:auto}
+#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(100px + var(--top));z-index:30;background:#1D2730;color:#fff;border-radius:8px;padding:10px 16px;font-size:15px;max-width:88%;width:max-content}
+:focus-visible{outline:3px solid #F2A900;outline-offset:2px}
+@media (orientation:landscape) and (max-height:520px){#sheet{right:auto;width:400px;max-height:100%;border-radius:0 14px 0 0}}
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div id="head"><div id="cell">--</div><div id="pos">現在地はまだ取れていません<small>右の「現在地」のボタンを押す</small></div></div>
+<div id="navi" hidden><svg viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" id="na"></svg><div><div id="nd"></div><div id="nt"></div></div><div class="r"><span>残り</span><b id="nr"></b><span id="nm"></span></div><div id="np"></div></div>
+<div id="ruler"><i></i><span id="rt"></span><div id="cr"></div></div>
+<div id="side">
+<button class="fab" id="bVoice" aria-label="音声案内" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="v1" d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/><path class="v0" d="M17 9.5l5 5M22 9.5l-5 5"/></svg></button>
+<button class="fab" id="bLoc" aria-label="現在地"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button>
+</div>
+<div id="bar">
+<button id="bFind"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>探す</button>
+<button id="bRoute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="18.5" r="2.5"/><path d="M8 18.5h7a3.5 3.5 0 000-7H9a3.5 3.5 0 010-7h8M14.5 2L17 4.500l-2.500 2.500"/></svg><span id="rl">道順</span></button>
+<button id="bLeg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 6h5M3 12h5M3 18h5"/><path d="M12 6h9M12 12h9M12 18h9" stroke-width="1.6"/></svg>凡例</button>
+<button id="bSet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="2.700"/><circle cx="8" cy="17" r="2.700"/></svg>設定</button>
+</div>
+<div id="sheet" hidden></div>
+<div id="first" hidden><div>
+<h1>防ぎょ図ナビ</h1>
+<p class="sub">現在地・緯度経度・道案内つきの林野火災防ぎょ図。入れたあとは、電波がなくても使えます。</p>
+<ol><li>Safari（Android は Chrome）の共有ボタンから「ホーム画面に追加」し、ホーム画面のアイコンから開き直す</li><li>下のボタンで、本部で配られた「地図データ（.dat）」を選ぶ</li></ol>
+<div class="row"><label class="btn p">地図データを選ぶ<input type="file" id="f1" hidden></label></div>
+<p id="fmsg" class="sub"></p>
+<p class="sub">地図データはこの端末の中だけに保存し、外へは送りません。</p>
+</div></div>
+<div id="toast" role="status" hidden></div>
+<script>
+'use strict';
+const $=i=>document.getElementById(i),cv=$('map'),cx=cv.getContext('2d');
+const MODES=[{n:'タンク車',s:'2.5m以上',k:3},{n:'ST車',s:'2m以上',k:2},{n:'搬送車',s:'1.8m以上',k:1},{n:'徒歩',s:'すべての道',k:0}];
+const LV=['徒歩だけ（1.8m未満ほか）','搬送車（1.8〜2m）','2〜2.5m','2.5m以上','高速道路'];
+const COL=['#7CC98F','#C7A2E8','#FFBE73','#FFFFFF','#CFCFCF'];
+const cfg=Object.assign({mode:0,voice:true,michi:true,masu:true,shisetsu:true,sen:true},JSON.parse(localStorage.getItem('bogyozu_cfg')||'{}'));
+const save=()=>localStorage.setItem('bogyozu_cfg',JSON.stringify(cfg));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let toastT;function toast(s,ms=3500){const t=$('toast');t.textContent=s;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,ms)}
+
+/* ===== 座標 ===== 地図の中の位置は、ズーム16のメルカトルの画素で持つ */
+const WS=256*65536,D2R=Math.PI/180;
+const px=(lat,lon)=>[(lon+180)/360*WS,(1-Math.asinh(Math.tan(lat*D2R))/Math.PI)/2*WS];
+const geo=(x,y)=>[Math.atan(Math.sinh(Math.PI*(1-2*y/WS)))/D2R,x/WS*360-180];
+const mpp=y=>40075016.686/WS*Math.cos(geo(0,y)[0]*D2R);         // 1画素の長さ m
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])*mpp((a[1]+b[1])/2);
+const brg=(a,b)=>(Math.atan2(b[0]-a[0],a[1]-b[1])/D2R+360)%360;
+const HOI=['北','北東','東','南東','南','南西','西','北西'];
+const fm=m=>m<1000?Math.round(m/(m<100?5:10))*(m<100?5:10)+'m':(m/1000).toFixed(1)+'km';
+/* 平面直角座標系 第6系（EPSG:6674）。国土地理院の計算式（河瀬 2011） */
+function heimen(lat,lon){
+ const a=6378137,F=298.257222101,m0=.9999,n=1/(2*F-1),p0=36*D2R,l0=136*D2R,p=lat*D2R,l=lon*D2R;
+ const A=[1+n**2/4+n**4/64,-1.5*(n-n**3/8-n**5/64),15/16*(n**2-n**4/4),-35/48*(n**3-5/16*n**5),315/512*n**4,-693/1280*n**5];
+ const al=[0,n/2-2/3*n**2+5/16*n**3+41/180*n**4-127/288*n**5,13/48*n**2-3/5*n**3+557/1440*n**4+281/630*n**5,61/240*n**3-103/140*n**4+15061/26880*n**5,49561/161280*n**4-179/168*n**5,34729/80640*n**5];
+ let S=A[0]*p0;for(let j=1;j<6;j++)S+=A[j]*Math.sin(2*j*p0);S*=m0*a/(1+n);const Ab=m0*a/(1+n)*A[0];
+ const k=2*Math.sqrt(n)/(1+n),t=Math.sinh(Math.atanh(Math.sin(p))-k*Math.atanh(k*Math.sin(p))),tb=Math.sqrt(1+t*t),lc=Math.cos(l-l0),ls=Math.sin(l-l0),xi=Math.atan2(t,lc),et=Math.atanh(ls/tb);
+ let x=xi,y=et;for(let j=1;j<6;j++){x+=al[j]*Math.sin(2*j*xi)*Math.cosh(2*j*et);y+=al[j]*Math.cos(2*j*xi)*Math.sinh(2*j*et)}
+ return[Ab*y,Ab*x-S]}
+function masu(lat,lon){if(!G)return'--';const[e,n]=heimen(lat,lon),c=Math.floor((e+46100)/300)-G.c0,r=Math.floor((-113400-n)/300)-G.r0;
+ return c>=0&&r>=0&&c<G.nc&&r<G.nr&&G.set.has(r*G.nc+c)?G.col[c]+'-'+(r+G.r0+1):'範囲外'}
+const dofun=(v,a,b)=>{const s=v<0?b:a;v=Math.abs(v);let d=Math.floor(v),m=((v-d)*60).toFixed(2);if(m==='60.00'){d++;m='0.00'}return s+d+'°'+m.padStart(5,'0')+'′'};
+const llTxt=(a,o)=>a.toFixed(5)+', '+o.toFixed(5),dfTxt=(a,o)=>dofun(a,'N','S')+' '+dofun(o,'E','W');
+
+/* ===== 地図データ ===== */
+let H=null,BUF,OFF,T,G,E,N,adj,hash,buckets,POI,SEN,KYO,TAKE;
+const HC=48;                                                     // 道を探すための升（画素）
+function unpack(a){const r=new Float64Array(a.length);let x=0,y=0;for(let i=0;i<a.length;i+=2){x+=a[i];y+=a[i+1];const p=px(y/1e6,x/1e6);r[i]=p[0];r[i+1]=p[1]}return r}
+function open_(buf){
+ const u=new Uint8Array(buf,0,8);if(String.fromCharCode(...u)!=='BOGYO01\n')throw Error('このファイルは地図データ（.dat）ではありません');
+ const n=new DataView(buf).getUint32(8,true),h=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,12,n)));
+ if(h.ban!==1)throw Error('地図データの版が合いません。アプリを新しくしてください');
+ const t=new Map();for(let i=0;i<h.tiles.length;i+=5)t.set(h.tiles[i]+'/'+h.tiles[i+1]+'/'+h.tiles[i+2],[h.tiles[i+3],h.tiles[i+4]]);
+ const last=h.tiles.slice(-2);if(12+n+last[0]+last[1]!==buf.byteLength)throw Error('地図データが途中で切れています。もう一度ダウンロードしてください');
+ H=h;BUF=buf;OFF=12+n;T=t;img.clear();
+ E=h.cs.map(unpack);N=h.nodes.length/2;adj=Array.from({length:N},()=>[]);hash=new Map();buckets=new Map();
+ E.forEach((c,i)=>{const lv=h.lv[i];
+  if(lv<4){adj[h.a[i]].push(i);if(h.b[i]!==h.a[i])adj[h.b[i]].push(i);
+   const seen=new Set();for(let k=0;k<c.length-2;k+=2){const x0=Math.floor(Math.min(c[k],c[k+2])/HC),x1=Math.floor(Math.max(c[k],c[k+2])/HC),y0=Math.floor(Math.min(c[k+1],c[k+3])/HC),y1=Math.floor(Math.max(c[k+1],c[k+3])/HC);
+    for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const q=x+','+y;if(!seen.has(q)){seen.add(q);(hash.get(q)||hash.set(q,[]).get(q)).push(i)}}}}
+  if(h.fu[i]&6)return;                                           // つなぎの線とトンネルは描かない
+  const bx=Math.floor(c[0]/2048),by=Math.floor(c[1]/2048),bk=bx+','+by;let b=buckets.get(bk);
+  if(!b)buckets.set(bk,b={x:bx*2048,y:by*2048,p:[],bb:[1e9,1e9,-1e9,-1e9]});
+  const s=lv+(h.fu[i]&1?5:lv>=3&&h.hi[i]===3?(lv===3?6:0):0),p=b.p[s]||(b.p[s]=new Path2D());
+  for(let k=0;k<c.length;k+=2){const x=c[k]-b.x,y=c[k+1]-b.y;k?p.lineTo(x,y):p.moveTo(x,y);b.bb=[Math.min(b.bb[0],x),Math.min(b.bb[1],y),Math.max(b.bb[2],x),Math.max(b.bb[3],y)]}});
+ POI=[];for(const g in h.poi)for(const[k,nm,x,y]of h.poi[g])POI.push({g,k,n:nm,ll:[y/1e6,x/1e6],p:px(y/1e6,x/1e6)});
+ SEN=h.sen.map(unpack);KYO=h.kyokai.map(unpack);
+ const g=h.grid;G={...g,set:new Set(g.masu),k:[]};for(let i=0;i<g.kado.length;i+=2)G.k.push(px(g.kado[i+1]/1e6,g.kado[i]/1e6));
+ const a=px(h.bbox[3],h.bbox[0]),b=px(h.bbox[1],h.bbox[2]);TAKE=[a[0],a[1],b[0],b[1]];
+ V.x=(a[0]+b[0])/2;V.y=(a[1]+b[1])/2;V.z=12.6;$('cr').textContent='地理院タイル ／ © OpenStreetMap contributors（ODbL）'}
+const idb=(mode,f)=>new Promise((ok,ng)=>{const r=indexedDB.open('bogyozu_navi',1);r.onupgradeneeded=()=>r.result.createObjectStore('d');r.onerror=()=>ng(r.error);
+ r.onsuccess=()=>{const t=r.result.transaction('d',mode),q=f(t.objectStore('d'));t.oncomplete=()=>{r.result.close();ok(q.result)};t.onerror=t.onabort=()=>ng(t.error)}});
+async function load(file,msg){
+ msg('読み込んでいます…');
+ try{const b=await file.arrayBuffer();open_(b);$('first').hidden=true;draw();
+  try{await idb('readwrite',s=>s.put(b,'data'));if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();toast('地図データを保存しました。電波がなくても使えます')}
+  catch(e){toast('この端末に保存できませんでした。空き容量を確かめてください（いまは表示できます）',8000)}
+ }catch(e){msg(e.message||'読み込めませんでした')}}
+
+/* ===== 描く ===== */
+const V={x:0,y:0,z:13},img=new Map();let W=0,Hh=0,DPR=1,rq=0;
+const sc=()=>2**(V.z-16),toS=p=>[(p[0]-V.x)*sc()+W/2,(p[1]-V.y)*sc()+Hh/2],toW=(x,y)=>[(x-W/2)/sc()+V.x,(y-Hh/2)/sc()+V.y];
+function resize(){DPR=Math.min(3,devicePixelRatio||1);W=innerWidth;Hh=innerHeight;cv.width=W*DPR;cv.height=Hh*DPR;draw()}
+const draw=()=>{if(!rq)rq=requestAnimationFrame(()=>{rq=0;paint()})};
+function tile(z,x,y){const k=z+'/'+x+'/'+y;let i=img.get(k);if(i){img.delete(k);img.set(k,i);return i.b}
+ const t=T.get(k);if(!t)return null;i={b:null};img.set(k,i);if(img.size>220)img.delete(img.keys().next().value);
+ createImageBitmap(new Blob([new Uint8Array(BUF,OFF+t[0],t[1])])).then(b=>{i.b=b;draw()},()=>{});return null}
+function line(c){cx.beginPath();for(let k=0;k<c.length;k+=2){const s=toS([c[k],c[k+1]]);k?cx.lineTo(s[0],s[1]):cx.moveTo(s[0],s[1])}}
+function text(s,x,y,f,col,al='center'){cx.font=f+' "Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif';cx.textAlign=al;cx.textBaseline='middle';cx.lineWidth=3.5;cx.lineJoin='round';cx.strokeStyle='rgba(255,255,255,.95)';cx.strokeText(s,x,y);cx.fillStyle=col;cx.fillText(s,x,y)}
+const PM={'水利':['#0288D1','水'],'ヘリ':['#2E7D32','H'],'本部':['#C6373A','本'],'病院':['#D81B60','病'],'消防署':['#C6373A','消'],'学校':['#5E35B1','学'],'神社・寺院':['#795548','社'],'給油所':['#BF360C','油'],'公民館・集会所':['#607D8B','公'],'保育所・こども園':['#8E4FAF','保']};
+const pm=p=>PM[p.g]||PM[p.k]||['#7B1FA2','福'];
+function paint(){
+ cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#f3f3f0';cx.fillRect(0,0,W,Hh);if(!H)return;
+ const s=sc(),tz=Math.max(H.zmin,Math.min(H.zmax,Math.round(V.z+(DPR>1.5?.6:0)))),ts=256*2**(16-tz),a=toW(0,0),b=toW(W,Hh);
+ for(let y=Math.floor(a[1]/ts);y<=Math.floor(b[1]/ts);y++)for(let x=Math.floor(a[0]/ts);x<=Math.floor(b[0]/ts);x++){
+  let m=tile(tz,x,y),z=tz,X=x,Y=y,q=toS([x*ts,y*ts]),w=ts*s;
+  if(m){cx.drawImage(m,q[0],q[1],w+.6,w+.6);continue}
+  for(let d=1;d<5&&z>H.zmin;d++){z--;X>>=1;Y>>=1;const i=img.get(z+'/'+X+'/'+Y);if(i&&i.b||d===1&&(tile(z,X,Y),0)){const n=2**d,u=256/n;cx.drawImage(i.b,(x-X*n)*u,(y-Y*n)*u,u,u,q[0],q[1],w+.6,w+.6);break}}}
+ /* 道 */
+ if(cfg.michi){const w=Math.max(1.6,Math.min(9,3.4*2**((V.z-15)*.62))),bs=[...buckets.values()].filter(k=>k.x+k.bb[2]>a[0]&&k.x+k.bb[0]<b[0]&&k.y+k.bb[3]>a[1]&&k.y+k.bb[1]<b[1]);
+  cx.lineCap='butt';cx.lineJoin='round';
+  const st=(i,col,wd,dash)=>{for(const k of bs)if(k.p[i]){const o=toS([k.x,k.y]);cx.setTransform(DPR*s,0,0,DPR*s,DPR*o[0],DPR*o[1]);cx.strokeStyle=col;cx.lineWidth=wd/s;cx.setLineDash(dash?dash.map(v=>v/s):[]);cx.stroke(k.p[i])}};
+  const hw=Math.max(w,17*s*1.0);                                 // 広い道は実際の幅に近づけ、背景の地図の色を隠す
+  st(4,COL[4],hw);st(9,'#8A8A8A',hw+1.6);st(3,'#8A8A8A',w+1.6);st(9,COL[3],hw);st(3,COL[3],w);st(2,COL[2],w);st(1,COL[1],w);st(6,COL[1],w,[7,4]);st(0,'#3E9E58',w*.8,[5,3.500]);
+  cx.setLineDash([]);cx.setTransform(DPR,0,0,DPR,0,0)}
+ /* 市の境・升・送電線 */
+ cx.strokeStyle='#1F3A8A';cx.lineWidth=2;cx.setLineDash([9,4]);KYO.forEach(c=>{line(c);cx.stroke()});cx.setLineDash([]);
+ if(cfg.masu&&V.z>=12.2){const n=G.nc+1;cx.strokeStyle='rgba(20,20,20,.55)';cx.lineWidth=.8;cx.beginPath();
+  for(const i of G.set){const r=Math.floor(i/G.nc),c=i%G.nc,p=toS(G.k[r*n+c]),q=toS(G.k[(r+1)*n+c+1]);if(q[0]<0||q[1]<0||p[0]>W||p[1]>Hh)continue;const u=toS(G.k[r*n+c+1]),v=toS(G.k[(r+1)*n+c]);cx.moveTo(...p);cx.lineTo(...u);cx.lineTo(...q);cx.lineTo(...v);cx.closePath()}cx.stroke();
+  if(V.z>=13.8)for(const i of G.set){const r=Math.floor(i/G.nc),c=i%G.nc,p=toS(G.k[r*n+c]);if(p[0]>-60&&p[1]>-20&&p[0]<W&&p[1]<Hh)text(G.col[c]+'-'+(r+G.r0+1),p[0]+4,p[1]+10,'600 12px','#132A3A','left')}}
+ if(cfg.sen){cx.strokeStyle='#F4511E';cx.lineWidth=2;cx.setLineDash([12,4]);SEN.forEach(c=>{line(c);cx.stroke()});cx.setLineDash([])}
+ /* 道順 */
+ if(R)for(const[wd,o]of[[11,1],[7,0]])for(const l of R.legs){line(l.c);cx.lineCap='round';cx.lineJoin='round';if(o){if(l.t==='D'){cx.strokeStyle='#fff';cx.lineWidth=wd;cx.stroke()}continue}
+   cx.strokeStyle={D:'#0B57D0',W:'#1B6E3C',X:'#8A2A2C'}[l.t];cx.lineWidth=l.t==='X'?4.5:wd;cx.setLineDash(l.t==='D'?[]:l.t==='W'?[1,11]:[1,8]);cx.stroke();cx.setLineDash([])}
+ cx.lineCap='butt';
+ /* 施設 */
+ const lb=[];
+ for(const p of POI){const tw=p.g==='鉄塔';if(tw?!cfg.sen||V.z<14:!cfg.shisetsu||V.z<(p.g==='施設'?14.200:12.500))continue;
+  const q=toS(p.p);if(q[0]<-20||q[1]<-20||q[0]>W+20||q[1]>Hh+20)continue;
+  if(tw){cx.beginPath();cx.moveTo(q[0],q[1]-8);cx.lineTo(q[0]+7,q[1]+5);cx.lineTo(q[0]-7,q[1]+5);cx.closePath();cx.fillStyle='#F4511E';cx.fill();cx.strokeStyle='#5A1B05';cx.lineWidth=1.2;cx.stroke();continue}
+  const m=pm(p);cx.beginPath();p.g==='水利'?cx.rect(q[0]-9,q[1]-9,18,18):cx.arc(q[0],q[1],10,0,7);cx.fillStyle=m[0];cx.fill();cx.strokeStyle='#fff';cx.lineWidth=1.500;cx.stroke();
+  cx.fillStyle='#fff';cx.font='700 12px sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(m[1],q[0],q[1]+.5);
+  if(V.z>=16&&(p.n||p.g==='水利')){const t=p.n||p.k,w=t.length*6.5,bx=[q[0]-w,q[1]+12,q[0]+w,q[1]+28];if(!lb.some(o=>o[0]<bx[2]&&o[2]>bx[0]&&o[1]<bx[3]&&o[3]>bx[1])){lb.push(bx);text(t,q[0],q[1]+20,'600 12px','#4A148C')}}}
+ if(R&&R.car){const q=toS(R.car);cx.beginPath();cx.arc(q[0],q[1],13,0,7);cx.fillStyle='#0B57D0';cx.fill();cx.strokeStyle='#fff';cx.lineWidth=2.500;cx.stroke();cx.fillStyle='#fff';cx.font='700 13px sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('降',q[0],q[1]+.5)}
+ if(P){const q=toS(P.p);cx.beginPath();cx.moveTo(q[0],q[1]);cx.bezierCurveTo(q[0]-4,q[1]-12,q[0]-14,q[1]-16,q[0]-14,q[1]-27);cx.arc(q[0],q[1]-27,14,Math.PI,0);cx.bezierCurveTo(q[0]+14,q[1]-16,q[0]+4,q[1]-12,q[0],q[1]);cx.fillStyle='#C6373A';cx.fill();cx.strokeStyle='#fff';cx.lineWidth=2;cx.stroke();cx.beginPath();cx.arc(q[0],q[1]-27,5,0,7);cx.fillStyle='#fff';cx.fill()}
+ if(M){const q=toS(M.p),r=M.acc/mpp(M.p[1])*s,old=Date.now()-M.at>20000;
+  if(r>12){cx.beginPath();cx.arc(q[0],q[1],r,0,7);cx.fillStyle='rgba(11,87,208,.13)';cx.fill();cx.strokeStyle='rgba(11,87,208,.5)';cx.lineWidth=1;cx.stroke()}
+  if(M.dir!=null&&!old){cx.save();cx.translate(...q);cx.rotate(M.dir*D2R);cx.beginPath();cx.moveTo(0,-27);cx.lineTo(10,-9);cx.lineTo(-10,-9);cx.closePath();cx.fillStyle='#0B57D0';cx.fill();cx.strokeStyle='#fff';cx.lineWidth=2;cx.stroke();cx.restore()}
+  cx.beginPath();cx.arc(q[0],q[1],10,0,7);cx.fillStyle=old?'#8A949C':'#0B57D0';cx.fill();cx.strokeStyle='#fff';cx.lineWidth=3;cx.stroke()}
+ /* 目盛り */
+ const L=[50,100,200,300,500,1000,2000,3000,5000].filter(v=>v/mpp(V.y)*s<120).pop()||50;$('ruler').firstChild.style.width=L/mpp(V.y)*s+'px';$('rt').textContent=L<1000?L+'m':L/1000+'km'}
+
+/* ===== 指の操作 ===== */
+const pt=new Map();let mv=0,g0=null,tapT=0,lastTap=0,vel=[0,0,0];
+const clampV=()=>{V.z=Math.max(11,Math.min(19,V.z));V.x=Math.max(TAKE[0],Math.min(TAKE[2],V.x));V.y=Math.max(TAKE[1],Math.min(TAKE[3],V.y))};
+function zoomAt(x,y,z){const w=toW(x,y);V.z=Math.max(11,Math.min(19,z));const s=sc();V.x=w[0]-(x-W/2)/s;V.y=w[1]-(y-Hh/2)/s;clampV();draw()}
+function g1(){const a=[...pt.values()];return a.length>1?{x:(a[0][0]+a[1][0])/2,y:(a[0][1]+a[1][1])/2,d:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])}:a.length?{x:a[0][0],y:a[0][1],d:0}:null}
+cv.addEventListener('pointerdown',e=>{if(!H)return;try{cv.setPointerCapture(e.pointerId)}catch(_){}pt.set(e.pointerId,[e.clientX,e.clientY]);if(pt.size===1)mv=0;else mv=99;g0=g1();vel=[0,0,0]});
+cv.addEventListener('pointermove',e=>{if(!pt.has(e.pointerId))return;pt.set(e.pointerId,[e.clientX,e.clientY]);const g=g1();
+ mv+=Math.hypot(g.x-g0.x,g.y-g0.y);if(mv<8&&pt.size<2){return}
+ const s=sc();V.x-=(g.x-g0.x)/s;V.y-=(g.y-g0.y)/s;const now=performance.now();vel=[(g.x-g0.x),(g.y-g0.y),now];
+ if(g.d&&g0.d)zoomAt(g.x,g.y,V.z+Math.log2(g.d/g0.d));setFollow(false);clampV();g0=g;draw()});
+const up=e=>{if(!pt.delete(e.pointerId))return;const was=mv;g0=g1();if(pt.size)return;
+ if(e.type==='pointerup'&&was<8){const n=performance.now();clearTimeout(tapT);if(n-lastTap<300){lastTap=0;zoomAt(e.clientX,e.clientY,V.z+1)}else{lastTap=n;const x=e.clientX,y=e.clientY;tapT=setTimeout(()=>tap(x,y),300)}}
+ else if(performance.now()-vel[2]<50){let[a,b]=vel;const f=()=>{if(pt.size||Math.hypot(a,b)<.5)return;const s=sc();V.x-=a/s;V.y-=b/s;a*=.92;b*=.92;clampV();draw();requestAnimationFrame(f)};f()}};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();if(H)zoomAt(e.clientX,e.clientY,V.z-e.deltaY/300)},{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+function fit(ps,bottom){const xs=ps.map(p=>p[0]),ys=ps.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),h=Math.max(150,Hh-bottom-90);
+ V.z=Math.max(11,Math.min(17,16+Math.log2(Math.min((W-90)/(x1-x0+1),(h-70)/(y1-y0+1)))));V.x=(x0+x1)/2;V.y=(y0+y1)/2+(bottom-90)/2/sc();clampV();draw()}
+function go(p,z,bottom=0){V.z=Math.max(V.z,z);V.x=p[0];V.y=p[1]+bottom/2/sc();clampV();draw()}
+
+/* ===== 道順を探す ===== */
+const KMH=[12,20,32,40],WALK=3.6/4,YABU=3.6,ORI=60;                // 道を選ぶときだけに使う速さ（秒/m）。所要時間は出さない
+function near(p,r,k){const d=r/mpp(p[1]),o=[],seen=new Set();
+ for(let x=Math.floor((p[0]-d)/HC);x<=Math.floor((p[0]+d)/HC);x++)for(let y=Math.floor((p[1]-d)/HC);y<=Math.floor((p[1]+d)/HC);y++)for(const i of hash.get(x+','+y)||[]){if(seen.has(i)||H.lv[i]<k)continue;seen.add(i);const q=proj(E[i],p);if(q.d<=r)o.push({i,...q,f:q.s/q.L})}
+ return o.sort((a,b)=>a.d-b.d)}
+function proj(c,p,from=0){let b={d:1e9},s=0,m=mpp(p[1]);for(let k=0;k<c.length-2;k+=2){const dx=c[k+2]-c[k],dy=c[k+3]-c[k+1],l=Math.hypot(dx,dy),t=l?Math.max(0,Math.min(1,((p[0]-c[k])*dx+(p[1]-c[k+1])*dy)/l/l)):0,x=c[k]+t*dx,y=c[k+1]+t*dy,d=Math.hypot(p[0]-x,p[1]-y)*m;if(d<b.d&&(s+t*l)*m>=from)b={d,p:[x,y],s:(s+t*l)*m,k};s+=l}b.L=s*m||1;return b}
+function cand(p,k,rs,wide){if(wide)return near(p,wide,k).slice(0,150);for(const r of rs){const c=near(p,r,k);if(c.length)return c.filter(x=>x.d<c[0].d*1.5+25).slice(0,14)}return[]}
+class Heap{constructor(){this.a=[]}push(k,v){const a=this.a;let i=a.push([k,v])-1;while(i){const p=i-1>>1;if(a[p][0]<=a[i][0])break;[a[p],a[i]]=[a[i],a[p]];i=p}}
+ pop(){const a=this.a,t=a[0],l=a.pop();if(a.length){a[0]=l;let i=0;for(;;){let c=2*i+1;if(c>=a.length)break;if(c+1<a.length&&a[c+1][0]<a[c][0])c++;if(a[c][0]>=a[i][0])break;[a[c],a[i]]=[a[i],a[c]];i=c}}return t}}
+/* from=null のときは、広い道（車道5.5m以上）のどこからでも出発できるものとして、車で行ける所を探す。0〜N-1＝車、N〜＝徒歩 */
+function route(from,to,mode){let r=route_(from,to,mode,0);if(r.err)for(const w of[120,300]){const q=route_(from,to,mode,w);if(!q.err&&!q.out)return q}return r}
+function route_(from,to,mode,wide){
+ const k=MODES[mode].k,car=k>0,D=new Float64Array(2*N).fill(Infinity),pv=new Int32Array(2*N).fill(-1),pe=new Int32Array(2*N).fill(-1),st=new Array(2*N),hp=new Heap();
+ const cost=(i,w)=>w?WALK:3.6/KMH[H.hi[i]];
+ const goal=cand(to,0,[40,120,400,1500],wide);if(!goal.length)return{err:'近くに道のデータがありません'};
+ const put=(v,c,s)=>{if(c<D[v]){D[v]=c;pv[v]=-1;pe[v]=-1;st[v]=s;hp.push(c,v)}};
+ const ss=[];
+ if(from){if(car)for(const c of cand(from,k,[60,150,300],wide))ss.push([c,0]);for(const c of cand(from,0,[60,150,300],wide))ss.push([c,1]);
+  if(!ss.length)return{out:1};
+  for(const[c,w]of ss){const b=c.d*YABU,L=H.len[c.i],u=cost(c.i,w);put(H.a[c.i]+w*N,b+c.f*L*u,{c,w,e:0});put(H.b[c.i]+w*N,b+(1-c.f)*L*u,{c,w,e:1})}}
+ else H.hi.forEach((h,i)=>{if(h>=2&&H.lv[i]===3){put(H.a[i],0,null);put(H.b[i],0,null)}});
+ const gc=k2=>goal.filter(c=>H.lv[c.i]>=k2);
+ let best={c:Infinity};
+ if(from)for(const[c,w]of ss)for(const q of goal)if(q.i===c.i&&(w||H.lv[c.i]>=k)){const t=c.d*YABU+Math.abs(c.f-q.f)*H.len[c.i]*cost(c.i,w)+q.d*YABU;if(t<best.c)best={c:t,same:[c,q,w]}}
+ const at=new Map();for(const q of goal)for(const[v,f]of[[H.a[q.i],q.f],[H.b[q.i],1-q.f]])(at.get(v)||at.set(v,[]).get(v)).push([q,f]);
+ while(hp.a.length){const[c,v]=hp.pop();if(c>D[v])continue;if(c>=best.c)break;const w=v>=N?1:0,n=v-w*N;
+  for(const[q,f]of at.get(n)||[])if(w||H.lv[q.i]>=k){const t=c+f*H.len[q.i]*cost(q.i,w)+q.d*YABU;if(t<best.c)best={c:t,v,q}}
+  if(!w&&c+ORI<D[n+N]){D[n+N]=c+ORI;pv[n+N]=v;pe[n+N]=-1;hp.push(c+ORI,n+N)}
+  for(const i of adj[n]){if(!w&&H.lv[i]<k)continue;const t=(H.a[i]===n?H.b[i]:H.a[i])+w*N,d=c+H.len[i]*cost(i,w);if(d<D[t]){D[t]=d;pv[t]=v;pe[t]=i;hp.push(d,t)}}}
+ if(best.c===Infinity)return{err:'つながる道が見つかりません'};
+ /* 組み立て */
+ const seg=[];                                                   // {t,i,c(座標),m(長さ)}
+ const cutE=(i,f0,f1)=>{const c=E[i],r=f0>f1,L0=Math.min(f0,f1),L1=Math.max(f0,f1);let tot=0;for(let q=0;q<c.length-2;q+=2)tot+=Math.hypot(c[q+2]-c[q],c[q+3]-c[q+1]);const o=[];let s=0;const P1=(q,t)=>[c[q]+(c[q+2]-c[q])*t,c[q+1]+(c[q+3]-c[q+1])*t];
+  for(let q=0;q<c.length-2;q+=2){const l=Math.hypot(c[q+2]-c[q],c[q+3]-c[q+1]),a=L0*tot,b=L1*tot;if(s+l>=a&&s<=b){const ta=l?Math.max(0,(a-s)/l):0,tb=l?Math.min(1,(b-s)/l):0;if(!o.length)o.push(P1(q,ta));o.push(P1(q,tb))}s+=l}if(r)o.reverse();return o};
+ const add=(t,i,ps,m)=>{if(ps.length>1)seg.push({t,i,ps,m})};
+ const head=(c,w)=>{if(c.d>8)add('X',-1,[from,c.p],c.d)},tail=q=>{if(q.d>8)add('X',-1,[q.p,to],q.d)};
+ if(best.same){const[c,q,w]=best.same;head(c);add(w?'W':'D',c.i,cutE(c.i,c.f,q.f),Math.abs(c.f-q.f)*H.len[c.i]);tail(q)}
+ else{const path=[];let v=best.v;while(pv[v]>=0){path.push([pv[v],v,pe[v]]);v=pv[v]}path.reverse();const s=st[v];
+  if(s){head(s.c);add(s.w?'W':'D',s.c.i,cutE(s.c.i,s.c.f,s.e),Math.abs(s.c.f-s.e)*H.len[s.c.i])}
+  for(const[u,t,i]of path)if(i>=0){const w=t>=N;add(w?'W':'D',i,cutE(i,H.a[i]===u%N?0:1,H.a[i]===u%N?1:0),H.len[i])}
+  const q=best.q,e=H.a[q.i]===best.v%N&&at.get(best.v%N).some(z=>z[0]===q&&z[1]===q.f)?0:1;let e2=e;if(H.a[q.i]===H.b[q.i])e2=q.f<.5?0:1;
+  add(best.v>=N?'W':'D',q.i,cutE(q.i,e2,q.f),Math.abs(q.f-e2)*H.len[q.i]);tail(q)}
+ const r=build(seg,k,mode,to);r.cost=best.c;r.seg=seg;return r}
+function build(seg,k,mode,to){
+ const legs=[],sum={D:0,W:0,X:0},ps=[],cum=[],kind=[],ev=[];let s=0,huta=0,semai=9,car=null,lastT=null;const vs=[];
+ for(const g of seg){sum[g.t]+=g.m;if(g.i>=0&&g.t==='D'){semai=Math.min(semai,H.lv[g.i])}if(g.i>=0&&H.fu[g.i]&1)huta+=g.m;
+  if(lastT==='D'&&g.t!=='D')car=g.ps[0];
+  let l=legs[legs.length-1];if(!l||l.t!==g.t)legs.push(l={t:g.t,c:[]});g.ps.forEach((p,j)=>{if(j||!l.c.length)l.c.push(p[0],p[1])});
+  if(ps.length)vs.push({at:s,n:ps.length-1,ch:lastT!==g.t?g.t:'',i:g.i});
+  g.ps.forEach((p,j)=>{if(ps.length){const d=dist(ps[ps.length-1],p);if(d<.01)return;s+=d}ps.push(p);cum.push(s);kind.push(g.t)});lastT=g.t}
+ if(!car&&sum.D&&lastT==='D')car=ps[ps.length-1];
+ const at=d=>{d=Math.max(0,Math.min(s,d));let i=1;while(i<cum.length-1&&cum[i]<d)i++;const f=(d-cum[i-1])/((cum[i]-cum[i-1])||1);return[ps[i-1][0]+(ps[i][0]-ps[i-1][0])*f,ps[i-1][1]+(ps[i][1]-ps[i-1][1])*f]};
+ for(const v of vs){const p=ps[v.n];
+  if(v.ch){if(v.at>5)ev.push({s:v.at,k:v.ch==='D'?'S':v.ch,txt:v.ch==='W'?'車はここまで。ここから徒歩':v.ch==='X'?'道はここまで。まっすぐ先が目的地':'道に出る'});if(v.ch!=='D')continue}
+  const a=near(p,1.5,0).filter(c=>v.ch==='W'||kind[v.n]!=='D'||H.lv[c.i]>=k),arms=new Set();a.forEach(c=>{const x=H.a[c.i],y=H.b[c.i],q=E[c.i];if(Math.hypot(q[0]-p[0],q[1]-p[1])<1)arms.add(c.i+'a');if(Math.hypot(q[q.length-2]-p[0],q[q.length-1]-p[1])<1)arms.add(c.i+'b')});
+  if(arms.size<3)continue;
+  let t=(brg(p,at(v.at+18))-brg(at(v.at-18),p)+540)%360-180;if(Math.abs(t)<38)continue;const ab=Math.abs(t),lr=t>0?'右':'左',txt=ab>125?lr+'うしろへ':ab<62?'斜め'+lr+'へ':lr+'へ';
+  const pr=ev[ev.length-1];if(pr&&v.at-pr.s<14&&pr.ang)continue;ev.push({s:v.at,k:'T',ang:t,txt})}
+ return{legs,sum,total:s,ps,cum,kind,ev:ev.sort((a,b)=>a.s-b.s),car:sum.D&&(sum.W||sum.X>0)?car:null,huta,semai,mode,to,flat:Float64Array.from(ps.flat())}}
+
+/* ===== 現在地 ===== */
+let M=null,P=null,R=null,NV=null,follow=false,wid=null,comp=null,wl=null;
+function setFollow(v){follow=v;$('bLoc').classList.toggle('on',v)}
+function compass(){const h=e=>{let d=e.webkitCompassHeading!=null?e.webkitCompassHeading:e.absolute&&e.alpha!=null?360-e.alpha:null;if(d==null)return;d=(d-8+(screen.orientation?screen.orientation.angle:0)+720)%360;   // 大阪の磁北は真北より約8度西
+  if(comp==null||Math.abs((d-comp+540)%360-180)>4){comp=d;if(M&&!M.run){M.dir=d;draw()}}};
+ const on=()=>{addEventListener('deviceorientation',h);addEventListener('deviceorientationabsolute',h)};
+ if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)DeviceOrientationEvent.requestPermission().then(r=>r==='granted'&&on(),()=>{});else on()}
+function locate(){
+ if(!navigator.geolocation)return toast('この端末では現在地を使えません');
+ setFollow(true);if(M){go(M.p,15.5);return}
+ if(wid!=null)return;compass();$('pos').innerHTML='現在地を探しています…<small>空の開けた所で、少し待つ</small>';
+ wid=navigator.geolocation.watchPosition(onPos,e=>{if(e.code===1){navigator.geolocation.clearWatch(wid);wid=null;setFollow(false);$('pos').innerHTML='位置情報が許可されていません<small>端末の設定で、ブラウザの位置情報を「使用中のみ」にする</small>'}else if(!M)$('pos').innerHTML='現在地がまだ取れません<small>空の開けた所へ移る。探し続けています</small>'},{enableHighAccuracy:true,maximumAge:2000,timeout:20000})}
+function onPos(e){const c=e.coords,first=!M;M={ll:[c.latitude,c.longitude],p:px(c.latitude,c.longitude),acc:c.accuracy,at:Date.now(),run:c.speed>1&&c.heading!=null&&!isNaN(c.heading)};M.dir=M.run?c.heading:comp;
+ showPos();if(H){const inb=M.p[0]>TAKE[0]&&M.p[0]<TAKE[2]&&M.p[1]>TAKE[1]&&M.p[1]<TAKE[3];
+  if(follow){if(inb)first?go(M.p,15.5):go(M.p,0,NV?-Hh*.2:0);else if(first){setFollow(false);toast('現在地は、この地図の範囲の外です',5000)}}
+  if(NV)navStep();else if(P&&R===null&&first)place(P)}draw()}
+function showPos(){if(!M)return;$('np').textContent=masu(...M.ll)+'　'+llTxt(...M.ll)+'　±'+Math.round(M.acc)+'m'+(Date.now()-M.at>20000?'（位置が取れていません）':'');const old=Date.now()-M.at>20000;$('cell').textContent=masu(...M.ll);$('pos').innerHTML=`${llTxt(...M.ll)}　±${Math.round(M.acc)}m<small>${old?Math.round((Date.now()-M.at)/1000)+'秒前の位置（いまは取れていません）':dfTxt(...M.ll)}</small>`}
+setInterval(()=>{if(M&&Date.now()-M.at>20000){showPos();draw()}},5000);
+
+/* ===== 場所の画面 ===== */
+function sheet(h,full){const s=$('sheet');s.innerHTML='<button id="x" aria-label="閉じる">×</button>'+h;s.hidden=false;s.classList.toggle('full',!!full);s.scrollTop=0;$('x').onclick=close_}
+function close_(){$('sheet').hidden=true;if(!NV){R=null;P=null}draw()}
+function tap(x,y){if(NV)return;let b=null,bd=24;for(const p of POI){if(p.g==='鉄塔'?!cfg.sen||V.z<14:!cfg.shisetsu||V.z<(p.g==='施設'?14.200:12.500))continue;const q=toS(p.p),d=Math.hypot(q[0]-x,q[1]-y);if(d<bd){bd=d;b=p}}
+ if(b)place({p:b.p,ll:b.ll,n:b.n||b.k,k:b.n?b.k:''});else{const w=toW(x,y);place({p:w,ll:geo(...w)})}}
+function gmap(q,mode){const g=geo(...q);return'https://www.google.com/maps/dir/?api=1&destination='+g[0].toFixed(6)+','+g[1].toFixed(6)+'&travelmode='+(MODES[mode].k?'driving':'walking')}
+function place(o,keep){
+ P=o;const c=masu(...o.ll),far=M?dist(M.p,o.p):0;R=null;let h=`<h2>${o.n?esc(o.n):'升 '+c}</h2><div class="sub">${[o.k&&esc(o.k),o.n&&'升 '+c,M&&'現在地から'+HOI[Math.round(brg(M.p,o.p)/45)%8]+'へ直線'+fm(far)].filter(Boolean).join('　')}</div>
+ <div class="num sel" style="margin-top:4px">${llTxt(...o.ll)}<br><span class="sub">${dfTxt(...o.ll)}</span></div>
+ <div class="modes">${MODES.map((m,i)=>`<button data-m="${i}" class="${i===cfg.mode?'on':''}">${m.n}<small>${m.s}</small></button>`).join('')}</div>`;
+ let r=M?route(M.p,o.p,cfg.mode):route(null,o.p,cfg.mode==3?0:cfg.mode),note='',ok=false;
+ if(!M)note='現在地が取れると、ここまでの道順が出ます。いまは、広い道からの入り方だけを示しています。';
+ else if(r.out){note='現在地がこの地図の道から離れています。Googleマップで近くまで行ってください。いまは、広い道からの入り方だけを示しています。';r=route(null,o.p,cfg.mode==3?0:cfg.mode)}
+ else if(!r.err)ok=true;
+ if(r.err)note=r.err;else{R=r;
+  h+=`<ul class="legs">${r.sum.D?`<li class="D"><i></i>${MODES[cfg.mode==3?0:cfg.mode].n}で<b>${fm(r.sum.D)}</b></li>`:''}${r.sum.W?`<li class="W"><i></i>徒歩で<b>${fm(r.sum.W)}</b></li>`:''}${r.sum.X?`<li class="X"><i></i>道のない所（直線）<b>${fm(r.sum.X)}</b></li>`:''}</ul>`;
+  if(r.huta>10)note+=(note?'<br>':'')+`道幅のデータが無い道を ${fm(r.huta)} 通ります。`;
+  if(ok&&MODES[cfg.mode].k&&!r.sum.D)note+=(note?'<br>':'')+'この場所へは、車で近づける道が見つかりません（徒歩の道順です）。'}
+ if(note)h+=`<div class="warn">${note}</div>`;
+ const gt=R&&R.car?R.car:o.p;
+ h+=`<div class="row"><button class="btn p" id="go" ${ok?'':'disabled'}>案内を始める</button></div>
+ <div class="row"><button class="btn" id="gm">Googleマップで<br>${R&&R.car&&cfg.mode<3?'降りる所まで':'ここまで'}</button><button class="btn" id="sh">位置を送る<br>・コピー</button></div>
+ <p class="sub" style="margin:10px 0 0">道順は道幅だけで選んだ目安。ゲート・一方通行・坂・曲がり角・崩れは見ていません。</p>`;
+ sheet(h);
+ $('sheet').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{cfg.mode=+b.dataset.m;save();place(P)});
+ $('go').onclick=startNav;$('gm').onclick=()=>window.open(gmap(gt,cfg.mode),'_blank','noopener');
+ $('sh').onclick=async()=>{const t=`${o.n?o.n+' ':''}升 ${c}\n${llTxt(...o.ll)}\n${dfTxt(...o.ll)}`;try{if(navigator.share)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);toast('コピーしました')}}catch(e){if(e.name!=='AbortError')toast('送れませんでした')}};
+ setFollow(false);const b=$('sheet').offsetHeight;if(R)fit(R.ps.concat([o.p]),b);else go(o.p,14.5,b)}
+
+/* ===== 案内 ===== */
+const AR={T:a=>`<g transform="rotate(0 24 24)"><path d="M24 44V26"/><path d="M24 26L${24+17*Math.sin(a*D2R)} ${26-17*Math.cos(a*D2R)}"/><path d="M-7 7L0 0L7 7" transform="translate(${24+18*Math.sin(a*D2R)} ${26-18*Math.cos(a*D2R)}) rotate(${a})"/></g>`,S:'<path d="M24 42V8M13 19L24 8L35 19"/>',W:'<circle cx="25" cy="8" r="3" fill="#fff"/><path d="M25 17L22 29L31 42M22 29L15 42M14 24L24 17L34 25" stroke-width="5"/>',X:'<path d="M24 42V8M13 19L24 8L35 19" stroke-dasharray="1 9"/>',G:'<path d="M14 44V6L36 14L14 23"/>'};
+function say(t){if(!cfg.voice||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';speechSynthesis.speak(u)}
+const yomi=t=>t.replace(/(\d+)m/g,'$1メートル').replace(/([\d.]+)km/g,'$1キロ');
+async function awake(){try{if(NV&&navigator.wakeLock&&document.visibilityState==='visible')wl=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',awake);
+function startNav(){if(!R||!M)return;NV={s:0,off:0,said:new Set(),mode:cfg.mode};$('sheet').hidden=true;$('navi').hidden=false;$('bVoice').hidden=false;$('rl').textContent='案内を終える';$('bRoute').style.background='var(--red)';setFollow(true);V.z=Math.max(V.z,16.3);
+ showPos();say('案内を始めます。'+(R.sum.D?`車で${yomi(fm(R.sum.D))}。`:'')+(R.sum.W?`徒歩で${yomi(fm(R.sum.W))}。`:''));awake();go(M.p,16.3,-Hh*.2);navStep()}
+function endNav(m){NV=null;R=null;P=null;$('navi').hidden=true;$('bVoice').hidden=true;$('rl').textContent='道順';$('bRoute').style.background='';if(wl){wl.release().catch(()=>{});wl=null}if(m)toast(m,5000);draw()}
+function navStep(){
+ let q=proj(R.flat,M.p,Math.max(0,NV.s-60));const all=proj(R.flat,M.p);if(q.d>40&&all.d<q.d-20)q=all;
+ const lim=Math.max(35,Math.min(100,M.acc*1.5));let i=1;while(i<R.cum.length-1&&R.cum[i]<q.s)i++;const t=R.kind[i];
+ if(q.d>lim&&t!=='X'){if(++NV.off>=3){const md=R.kind[Math.max(1,R.cum.findIndex(c=>c>=NV.s))]!=='D'&&NV.s>5&&R.sum.W?3:NV.mode,r=route(M.p,P.p,md);NV.off=0;if(!r.err&&!r.out){R=r;NV.s=0;NV.said.clear();NV.mode=md;toast('道順を変えました');say('道順を変えました');return navStep()}}}else{NV.off=0;NV.s=q.s}
+ const rest=R.total-NV.s,e=R.ev.find(v=>v.s>NV.s+4),d=e?e.s-NV.s:rest,goal=dist(M.p,P.p);
+ $('navi').className=t==='W'?'w':t==='X'?'x':'';
+ $('na').innerHTML=!e?(rest<30?AR.G:t==='X'?AR.X:AR.S):e.k==='T'?AR.T(Math.max(-150,Math.min(150,e.ang))):AR[e.k]||AR.S;
+ $('nd').textContent=fm(d)+(e?' 先':'');$('nt').textContent=e?e.txt:t==='X'?`目的地は${HOI[Math.round(brg(M.p,P.p)/45)%8]}へ直線${fm(goal)}`:'道なりに目的地へ';
+ $('nr').textContent=fm(rest);$('nm').textContent=q.d>lim&&t!=='X'?'道から離れています':{D:MODES[NV.mode].n,W:'徒歩',X:'道なし'}[t];
+ if(goal<25||rest<12){say('目的地の近くです。案内を終わります');endNav('目的地の近くです。案内を終わりました');return}
+ if(e){const u=t==='D'?[250,60]:[40];for(const w of u)if(d<=w&&!NV.said.has(e.s+'/'+w)){u.forEach(z=>z>=w&&NV.said.add(e.s+'/'+z));say(d<25?'まもなく、'+yomi(e.txt):`およそ${yomi(fm(d))}先、${yomi(e.txt)}`);break}}}
+
+/* ===== 下のボタン ===== */
+$('bLoc').onclick=locate;
+$('bVoice').onclick=()=>{cfg.voice=!cfg.voice;save();voiceUI();toast(cfg.voice?'音声案内：入':'音声案内：切');if(!cfg.voice&&window.speechSynthesis)speechSynthesis.cancel()};
+function voiceUI(){$('bVoice').classList.toggle('on',cfg.voice);$('bVoice').querySelector('.v1').style.display=cfg.voice?'':'none';$('bVoice').querySelector('.v0').style.display=cfg.voice?'none':''}voiceUI();
+$('bRoute').onclick=()=>{if(NV)return endNav('案内を終わりました');if(P&&$('sheet').hidden)return place(P);toast('地図の行きたい場所を押してください')};
+$('bFind').onclick=()=>{sheet(`<h2>場所を探す</h2><input id="q" inputmode="text" placeholder="升（M-34）・施設の名前・緯度, 経度" autocomplete="off"><div class="chips">${[['水利','水利'],['ヘリ','ヘリポート'],['施設','施設'],['鉄塔','鉄塔']].map(c=>`<button data-c="${c[0]}">近くの${c[1]}</button>`).join('')}</div><ul class="list" id="ls"></ul>`,1);
+ const list=a=>{const o=M&&masu(...M.ll)!=='範囲外'?M.p:[V.x,V.y];a=a.map(p=>[dist(o,p.p),p]).sort((x,y)=>x[0]-y[0]).slice(0,30);$('ls').innerHTML=a.length?a.map(([d,p],i)=>`<li><button data-i="${i}"><span>${esc(p.n||p.k)} <small>${p.n?esc(p.k)+'・':''}${masu(...p.ll)}</small></span><b class="num">${fm(d)}</b></button></li>`).join(''):'<li class="sub" style="padding:10px 0">見つかりません</li>';
+  $('ls').querySelectorAll('button').forEach(b=>b.onclick=()=>{const p=a[b.dataset.i][1];place({p:p.p,ll:p.ll,n:p.n||p.k,k:p.n?p.k:''})})};
+ $('sheet').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>list(POI.filter(p=>p.g===b.dataset.c||b.dataset.c==='水利'&&p.g==='本部')));
+ const one=(t,o)=>{$('ls').innerHTML=`<li><button><span>${esc(t)}</span><b>開く</b></button></li>`;const b=$('ls').querySelector('button');b.onclick=()=>place(o);return b};
+ const run=()=>{const v=$('q').value.normalize('NFKC').trim();$('ls').innerHTML='';if(!v)return null;
+  let m=v.match(/^([A-Za-z]{1,2})[-ー−‐ ]?(\d{1,2})$/);if(m){const t=m[1].toUpperCase()+'-'+m[2],c=G.col.indexOf(m[1].toUpperCase()),r=+m[2]-1-G.r0;if(c>=0&&r>=0&&r<G.nr&&G.set.has(r*G.nc+c)){const n=G.nc+1,a=G.k[r*n+c],b=G.k[(r+1)*n+c+1],p=[(a[0]+b[0])/2,(a[1]+b[1])/2];return one('升 '+t+' の中心',{p,ll:geo(...p),n:'升 '+t+' の中心'})}}
+  m=v.match(/^N?\s*(\d{2}\.\d+)[\s,、]+E?\s*(\d{3}\.\d+)$/i);if(m){const ll=[+m[1],+m[2]];if(masu(...ll)==='範囲外'){$('ls').innerHTML='<li class="sub" style="padding:10px 0">この地図の範囲の外です</li>';return null}return one(llTxt(...ll),{p:px(...ll),ll})}
+  list(POI.filter(p=>(p.n+p.k).normalize('NFKC').includes(v)));return null};
+ $('q').oninput=run;$('q').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();const b=run();b?b.click():$('q').blur()}}};
+$('bLeg').onclick=()=>{const l=(c,w,d,o)=>`<svg width="46" height="16">${o?`<path d="M0 8H46" stroke="#8A8A8A" stroke-width="${w+2}"/>`:''}<path d="M0 8H46" stroke="${c}" stroke-width="${w}" ${d?`stroke-dasharray="${d}"`:''}/></svg>`;
+ sheet(`<h2>凡例</h2><h3>道（道幅の目安）</h3>${[[l('#fff',6,0,1),LV[3]],[l(COL[2],6),LV[2]],[l(COL[1],6),LV[1]],[l(COL[1],6,'9 5'),'搬送車（幅のデータなし）'],[l('#3E9E58',5,'6 4'),LV[0]],[l(COL[4],8),'高速道路（道順には使わない）']].map(x=>`<div class="lg">${x[0]}${x[1]}</div>`).join('')}
+ <h3>道順</h3>${[[l('#0B57D0',7),'車で行く道'],[l('#1B6E3C',6,'2 7'),'徒歩で行く道'],[l('#8A2A2C',5,'2 5'),'道のない所（直線）']].map(x=>`<div class="lg">${x[0]}${x[1]}</div>`).join('')}
+ <h3>そのほか</h3>${[[l('#F4511E',2,'12 4'),'送電線（▲は鉄塔）'],[l('#1F3A8A',2,'9 4'),'市の境']].map(x=>`<div class="lg">${x[0]}${x[1]}</div>`).join('')}<div class="lg">${Object.entries({...PM,'福祉施設':['#7B1FA2','福']}).map(([k,v])=>`<span style="white-space:nowrap"><b style="background:${v[0]};color:#fff;border-radius:4px;padding:1px 5px;font-size:13px">${v[1]}</b> ${k}</span>`).join('　').replace(/^/,'<span style="line-height:2.1">')}</span></div>`,1)};
+$('bSet').onclick=()=>{const t=(k,n)=>`<label class="tg">${n}<input type="checkbox" data-k="${k}" ${cfg[k]?'checked':''}></label>`;
+ sheet(`<h2>設定</h2>${t('michi','道の色分け')}${t('masu','300mの升')}${t('shisetsu','水利・施設')}${t('sen','送電線・鉄塔')}${t('voice','音声案内')}
+ <h3>地図データ</h3><div class="sub">${esc(H.shi)}　${esc(H.made)} 作成</div><div class="row"><label class="btn">新しい地図データに入れ替える<input type="file" id="f2" hidden></label></div><div class="row"><button class="btn r" id="del">この端末から地図データを消す</button></div><p class="sub" id="m2"></p>
+ <h3>使うときの注意</h3><ul class="sub" style="padding-left:1.2em;margin:4px 0"><li>地図データは本部内だけで使い、外へ配らない。</li><li>道順は道幅だけで選んだ目安。ゲート・一方通行・坂・曲がり角・橋の強さ・崩れは見ていない。</li><li>山の中では現在地が数十mずれることがある（±の数字を見る）。</li><li>画面を消すか別のアプリに移ると、案内は止まる。</li><li>「Googleマップ」を押すと通信が要り、行き先の緯度経度が Google に渡る。ほかの機能は通信しない。</li></ul>
+ <h3>出典</h3><div class="sub">${H.shutten.map(esc).join('<br>')}</div>`,1);
+ $('sheet').querySelectorAll('[data-k]').forEach(b=>b.onchange=()=>{cfg[b.dataset.k]=b.checked;save();voiceUI();draw()});
+ $('f2').onchange=e=>e.target.files[0]&&load(e.target.files[0],s=>$('m2')&&($('m2').textContent=s)).then(()=>{if($('m2')&&$('m2').textContent.startsWith('読み込んで'))close_()});
+ $('del').onclick=async()=>{if(confirm('この端末から地図データを消しますか？')){await idb('readwrite',s=>s.delete('data'));location.reload()}}};
+$('f1').onchange=e=>e.target.files[0]&&load(e.target.files[0],s=>$('fmsg').textContent=s);
+addEventListener('resize',resize);
+(async()=>{resize();let b=null;try{b=await idb('readonly',s=>s.get('data'))}catch(e){}
+ if(b)try{open_(b);draw();return}catch(e){$('fmsg').textContent=e.message}$('first').hidden=false})();
+if('serviceWorker'in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
