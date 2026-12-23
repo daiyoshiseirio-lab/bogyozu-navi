@@ -42,7 +42,7 @@ button{cursor:pointer}
 .fab.on{background:var(--go);color:#fff;border-color:var(--go)}
 #ruler{position:fixed;left:10px;z-index:3;bottom:calc(84px + var(--bot));font-size:12px;pointer-events:none;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
 #ruler i{display:block;height:6px;border:2px solid #111;border-top:0}
-#cr{font-size:10.5px;color:#222;background:rgba(255,255,255,.75);padding:0 3px;border-radius:2px}
+#cr{white-space:pre;width:max-content;line-height:1.35;font-size:10.5px;color:#222;background:rgba(255,255,255,.75);padding:0 3px;border-radius:2px}
 #bar{position:fixed;left:0;right:0;bottom:0;z-index:4;background:var(--navy);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:var(--bot)}
 #bar button{height:64px;border:0;background:none;color:#fff;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 #bar svg{width:25px;height:25px}
@@ -172,7 +172,7 @@ function open_(buf){
  SEN=h.sen.map(unpack);KYO=h.kyokai.map(unpack);
  const g=h.grid;G={...g,set:new Set(g.masu),k:[]};for(let i=0;i<g.kado.length;i+=2)G.k.push(px(g.kado[i+1]/1e6,g.kado[i]/1e6));
  const a=px(h.bbox[3],h.bbox[0]),b=px(h.bbox[1],h.bbox[2]);TAKE=[a[0],a[1],b[0],b[1]];
- V.x=(a[0]+b[0])/2;V.y=(a[1]+b[1])/2;V.z=12.6;$('cr').textContent='地理院タイル ／ © OpenStreetMap contributors（ODbL）'}
+ V.x=(a[0]+b[0])/2;V.y=(a[1]+b[1])/2;V.z=12.6;$('cr').textContent='地理院タイルに道の区分・升・施設などを追記\n© OpenStreetMap contributors（ODbL）'}
 const idb=(mode,f)=>new Promise((ok,ng)=>{const r=indexedDB.open('bogyozu_navi',1);r.onupgradeneeded=()=>r.result.createObjectStore('d');r.onerror=()=>ng(r.error);
  r.onsuccess=()=>{const t=r.result.transaction('d',mode),q=f(t.objectStore('d'));t.oncomplete=()=>{r.result.close();ok(q.result)};t.onerror=t.onabort=()=>ng(t.error)}});
 async function load(file,msg){
@@ -413,6 +413,9 @@ $('bSet').onclick=()=>{const t=(k,n)=>`<label class="tg">${n}<input type="checkb
  $('del').onclick=async()=>{if(confirm('この端末から地図データを消しますか？')){await idb('readwrite',s=>s.delete('data'));location.reload()}}};
 $('f1').onchange=e=>e.target.files[0]&&load(e.target.files[0],s=>$('fmsg').textContent=s);
 addEventListener('resize',resize);
+// 画面（探す・道順など）を開いている間も、縮尺と出典が隠れない所へ動かす
+new ResizeObserver(()=>{const s=$('sheet'),r=$('ruler').style,w=s.offsetWidth,h=s.offsetHeight,yoko=w&&w<innerWidth-20;
+ r.bottom=h&&!yoko?h+4+'px':'';r.left=yoko?w+8+'px':'';r.zIndex=h?11:''}).observe($('sheet'));
 (async()=>{resize();let b=null;try{b=await idb('readonly',s=>s.get('data'))}catch(e){}
  if(b)try{open_(b);draw();return}catch(e){$('fmsg').textContent=e.message}$('first').hidden=false})();
 if('serviceWorker'in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
