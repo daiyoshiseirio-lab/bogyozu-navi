@@ -46,6 +46,19 @@ button{cursor:pointer}
 #bar{position:fixed;left:0;right:0;bottom:0;z-index:4;background:var(--navy);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:var(--bot)}
 #bar button{height:64px;border:0;background:none;color:#fff;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 #bar svg{width:25px;height:25px}
+#nuri{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--navy);color:#fff;padding:8px 8px calc(8px + var(--bot))}
+#nuri .k{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+#nuri .k button{min-height:58px;border:3px solid transparent;border-radius:8px;color:#fff;font-size:13px;font-weight:700;line-height:1.3;padding:2px 0;white-space:nowrap;letter-spacing:-.03em}
+#nuri .k small{display:block;font-size:11px;font-weight:400}
+#nuri .k .on{border-color:#fff;box-shadow:0 0 0 2px #15202B inset}
+#nuri .t{display:flex;gap:5px;margin-top:7px;align-items:center}
+#nuri .t button{flex:1;min-height:46px;border:1px solid #6B7F8C;border-radius:8px;background:none;color:#fff;font-size:14px;padding:0 2px}
+#nuri .t .on{background:#fff;color:var(--navy);font-weight:700}
+#nuri .t button:disabled{opacity:.4}
+#nuri .t label{display:flex;align-items:center;gap:4px;font-size:14px;white-space:nowrap}
+#nw{width:58px;min-height:46px;border:0;border-radius:8px;font-size:17px;text-align:center;color:var(--ink);background:#fff}
+body.nuru #side,body.nuru #ruler{bottom:calc(142px + var(--bot))}
+body.nuru #bar{display:none}
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:10;background:#fff;border-radius:14px 14px 0 0;box-shadow:0 -3px 14px rgba(0,0,0,.28);padding:14px 16px calc(14px + var(--bot));max-height:72%;overflow:auto;overscroll-behavior:contain}
 #sheet.full{max-height:min(88%,calc(100% - 118px - var(--top)))}
 #sheet h2{margin:0;font-size:21px;line-height:1.3;padding-right:46px;text-wrap:balance}
@@ -90,7 +103,7 @@ h3{font-size:16px;margin:18px 0 4px}
 #first h1{font-size:27px;margin:0 0 6px}
 #first ol{padding-left:1.4em}#first li{margin:8px 0}
 #first>div{max-width:520px;margin:auto}
-#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(100px + var(--top));z-index:30;background:#1D2730;color:#fff;border-radius:8px;padding:10px 16px;font-size:15px;max-width:88%;width:max-content}
+#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(100px + var(--top));z-index:30;background:#1D2730;color:#fff;border-radius:8px;padding:10px 16px;font-size:15px;max-width:88%;width:max-content;white-space:pre-line}
 :focus-visible{outline:3px solid #F2A900;outline-offset:2px}
 @media (orientation:landscape) and (max-height:520px){#sheet{right:auto;width:400px;max-height:100%;border-radius:0 14px 0 0}}
 </style>
@@ -111,6 +124,7 @@ h3{font-size:16px;margin:18px 0 4px}
 <button id="bLeg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 6h5M3 12h5M3 18h5"/><path d="M12 6h9M12 12h9M12 18h9" stroke-width="1.6"/></svg>凡例</button>
 <button id="bSet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="2.700"/><circle cx="8" cy="17" r="2.700"/></svg>設定</button>
 </div>
+<div id="nuri" hidden></div>
 <div id="sheet" hidden></div>
 <div id="first" hidden><div>
 <h1>防ぎょ図ナビ</h1>
@@ -159,7 +173,7 @@ const llTxt=(a,o)=>a.toFixed(5)+', '+o.toFixed(5),dfTxt=(a,o)=>dofun(a,'N','S')+
 /* 住宅地図のページ（枠と番号は地図データの方に入っている。古い地図データには無い） */
 let JU=[];
 function juta(lat,lon){const q=px(lat,lon),a=JU.filter(j=>j.p.every((a,i)=>{const b=j.p[(i+1)%4];return(b[0]-a[0])*(q[1]-a[1])-(b[1]-a[1])*(q[0]-a[0])>=0})).map(j=>j.n);return a.length?'住宅地図 '+a.join('・')+'ページ':''}
-let H=null,BUF,OFF,T,G,E,N,adj,hash,buckets,POI,SEN,KYO,TAKE;
+let EK=new Map(),EI=[],H=null,BUF,OFF,T,G,E,N,adj,hash,buckets,POI,SEN,KYO,TAKE;
 const HC=48;                                                     // 道を探すための升（画素）
 function unpack(a){const r=new Float64Array(a.length);let x=0,y=0;for(let i=0;i<a.length;i+=2){x+=a[i];y+=a[i+1];const p=px(y/1e6,x/1e6);r[i]=p[0];r[i+1]=p[1]}return r}
 function open_(buf){
@@ -169,6 +183,7 @@ function open_(buf){
  const t=new Map();for(let i=0;i<h.tiles.length;i+=5)t.set(h.tiles[i]+'/'+h.tiles[i+1]+'/'+h.tiles[i+2],[h.tiles[i+3],h.tiles[i+4]]);
  const last=h.tiles.slice(-2);if(12+n+last[0]+last[1]!==buf.byteLength)throw Error('地図データが途中で切れています。もう一度ダウンロードしてください');
  H=h;BUF=buf;OFF=12+n;T=t;img.clear();
+ EK=new Map();EI=h.cs.map((_,i)=>{const a=h.a[i]*2,b=h.b[i]*2,k=[h.nodes[a],h.nodes[a+1],h.nodes[b],h.nodes[b+1],Math.round(h.len[i]*10)].join('_');let q=k,n=2;while(EK.has(q))q=k+'_'+n++;EK.set(q,i);return q});
  E=h.cs.map(unpack);N=h.nodes.length/2;adj=Array.from({length:N},()=>[]);hash=new Map();buckets=new Map();
  E.forEach((c,i)=>{const lv=h.lv[i];
   if(lv<4){adj[h.a[i]].push(i);if(h.b[i]!==h.a[i])adj[h.b[i]].push(i);
@@ -214,13 +229,16 @@ function paint(){
   let m=tile(tz,x,y),z=tz,X=x,Y=y,q=toS([x*ts,y*ts]),w=ts*s;
   if(m){cx.drawImage(m,q[0],q[1],w+.6,w+.6);continue}
   for(let d=1;d<5&&z>H.zmin;d++){z--;X>>=1;Y>>=1;const i=img.get(z+'/'+X+'/'+Y);if(i&&i.b||d===1&&(tile(z,X,Y),0)){const n=2**d,u=256/n;cx.drawImage(i.b,(x-X*n)*u,(y-Y*n)*u,u,u,q[0],q[1],w+.6,w+.6);break}}}
+ if(NM){cx.fillStyle='rgba(255,255,255,.62)';cx.fillRect(0,0,W,Hh)}
  /* 道 */
- if(cfg.michi){const w=Math.max(1.6,Math.min(9,3.4*2**((V.z-15)*.62))),bs=[...buckets.values()].filter(k=>k.x+k.bb[2]>a[0]&&k.x+k.bb[0]<b[0]&&k.y+k.bb[3]>a[1]&&k.y+k.bb[1]<b[1]);
+ if(cfg.michi||NM){const w=Math.max(1.6,Math.min(9,3.4*2**((V.z-15)*.62))),bs=[...buckets.values()].filter(k=>k.x+k.bb[2]>a[0]&&k.x+k.bb[0]<b[0]&&k.y+k.bb[3]>a[1]&&k.y+k.bb[1]<b[1]);
   cx.lineCap='butt';cx.lineJoin='round';
   const st=(i,col,wd,dash)=>{for(const k of bs)if(k.p[i]){const o=toS([k.x,k.y]);cx.setTransform(DPR*s,0,0,DPR*s,DPR*o[0],DPR*o[1]);cx.strokeStyle=col;cx.lineWidth=wd/s;cx.setLineDash(dash?dash.map(v=>v/s):[]);cx.stroke(k.p[i])}};
   const hw=Math.max(w,17*s*1.0);                                 // 広い道は実際の幅に近づけ、背景の地図の色を隠す
-  st(4,COL[4],hw);st(9,'#8A8A8A',hw+1.6);st(3,'#8A8A8A',w+1.6);st(9,COL[3],hw);st(3,COL[3],w);st(2,COL[2],w);st(1,COL[1],w);st(6,COL[1],w,[7,4]);st(0,'#3E9E58',w*.8,[5,3.500]);
+  if(NM){const n=nuriW(),m=Math.max(n,17*s);st(4,'#CFCFCF',m);st(0,'#444',n+2.4,[6,4]);for(const i of[1,2,3,6])st(i,'#444',n+2.4);st(9,'#444',m+2.4);for(const i of[0,1,2,3,6])st(i,'#fff',n);st(9,'#fff',m)}
+  else{st(4,COL[4],hw);st(9,'#8A8A8A',hw+1.6);st(3,'#8A8A8A',w+1.6);st(9,COL[3],hw);st(3,COL[3],w);st(2,COL[2],w);st(1,COL[1],w);st(6,COL[1],w,[7,4]);st(0,'#3E9E58',w*.8,[5,3.500])}
   cx.setLineDash([]);cx.setTransform(DPR,0,0,DPR,0,0)}
+ if(NM)paintNuri(a,b);
  /* 市の境・升・送電線 */
  if(cfg.jutaku)for(const j of JU){const s=j.p.map(toS);if(s[2][0]<0||s[2][1]<0||s[0][0]>W||s[0][1]>Hh)continue;
   cx.strokeStyle='rgba(200,0,120,.75)';cx.lineWidth=2;cx.beginPath();cx.moveTo(...s[3]);cx.lineTo(...s[0]);cx.lineTo(...s[1]);cx.lineTo(...s[2]);cx.closePath();cx.stroke()}
@@ -235,12 +253,13 @@ function paint(){
  cx.lineCap='butt';
  /* 施設 */
  const lb=[];
- for(const p of POI){const tw=p.g==='鉄塔';if(tw?!cfg.sen||V.z<14:!cfg.shisetsu||V.z<(p.g==='施設'?14.200:12.500))continue;
+ for(const p of NM?[]:POI){const tw=p.g==='鉄塔';if(tw?!cfg.sen||V.z<14:!cfg.shisetsu||V.z<(p.g==='施設'?14.200:12.500))continue;
   const q=toS(p.p);if(q[0]<-20||q[1]<-20||q[0]>W+20||q[1]>Hh+20)continue;
   if(tw){cx.beginPath();cx.moveTo(q[0],q[1]-8);cx.lineTo(q[0]+7,q[1]+5);cx.lineTo(q[0]-7,q[1]+5);cx.closePath();cx.fillStyle='#F4511E';cx.fill();cx.strokeStyle='#5A1B05';cx.lineWidth=1.2;cx.stroke();continue}
   const m=pm(p);cx.beginPath();p.g==='水利'?cx.rect(q[0]-9,q[1]-9,18,18):cx.arc(q[0],q[1],10,0,7);cx.fillStyle=m[0];cx.fill();cx.strokeStyle='#fff';cx.lineWidth=1.500;cx.stroke();
   cx.fillStyle='#fff';cx.font='700 12px sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(m[1],q[0],q[1]+.5);
   if(V.z>=16&&(p.n||p.g==='水利')){const t=p.n||p.k,w=t.length*6.5,bx=[q[0]-w,q[1]+12,q[0]+w,q[1]+28];if(!lb.some(o=>o[0]<bx[2]&&o[2]>bx[0]&&o[1]<bx[3]&&o[3]>bx[1])){lb.push(bx);text(t,q[0],q[1]+20,'600 12px','#4A148C')}}}
+ if(NM)nuriMoji();
  paintRec();
  if(R&&R.car){const q=toS(R.car);cx.beginPath();cx.arc(q[0],q[1],13,0,7);cx.fillStyle='#0B57D0';cx.fill();cx.strokeStyle='#fff';cx.lineWidth=2.500;cx.stroke();cx.fillStyle='#fff';cx.font='700 13px sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('降',q[0],q[1]+.5)}
  if(P){const q=toS(P.p);cx.beginPath();cx.moveTo(q[0],q[1]);cx.bezierCurveTo(q[0]-4,q[1]-12,q[0]-14,q[1]-16,q[0]-14,q[1]-27);cx.arc(q[0],q[1]-27,14,Math.PI,0);cx.bezierCurveTo(q[0]+14,q[1]-16,q[0]+4,q[1]-12,q[0],q[1]);cx.fillStyle='#C6373A';cx.fill();cx.strokeStyle='#fff';cx.lineWidth=2;cx.stroke();cx.beginPath();cx.arc(q[0],q[1]-27,5,0,7);cx.fillStyle='#fff';cx.fill()}
@@ -265,7 +284,8 @@ cv.addEventListener('pointermove',e=>{if(!pt.has(e.pointerId))return;pt.set(e.po
  const s=sc();V.x-=(g.x-g0.x)/s;V.y-=(g.y-g0.y)/s;const now=performance.now();vel=[(g.x-g0.x),(g.y-g0.y),now];
  if(g.d&&g0.d)zoomAt(g.x,g.y,V.z+Math.log2(g.d/g0.d));setFollow(false);clampV();g0=g;draw()});
 const up=e=>{if(!pt.delete(e.pointerId))return;const was=mv;g0=g1();if(pt.size)return;
- if(e.type==='pointerup'&&was<8){const n=performance.now();clearTimeout(tapT);if(n-lastTap<300){lastTap=0;zoomAt(e.clientX,e.clientY,V.z+1)}else{lastTap=n;const x=e.clientX,y=e.clientY;tapT=setTimeout(()=>tap(x,y),300)}}
+ if(e.type==='pointerup'&&was<8&&NM)nuru(e.clientX,e.clientY);
+ else if(e.type==='pointerup'&&was<8){const n=performance.now();clearTimeout(tapT);if(n-lastTap<300){lastTap=0;zoomAt(e.clientX,e.clientY,V.z+1)}else{lastTap=n;const x=e.clientX,y=e.clientY;tapT=setTimeout(()=>tap(x,y),300)}}
  else if(performance.now()-vel[2]<50){let[a,b]=vel;const f=()=>{if(pt.size||Math.hypot(a,b)<.5)return;const s=sc();V.x-=a/s;V.y-=b/s;a*=.92;b*=.92;clampV();draw();requestAnimationFrame(f)};f()}};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{e.preventDefault();if(H)zoomAt(e.clientX,e.clientY,V.z-e.deltaY/300)},{passive:false});
@@ -397,7 +417,7 @@ const now=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return d.getFul
 async function saveRec(a){try{await idb('readwrite',s=>s.put(JSON.stringify(a),'kiroku'));REC=a;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();return true}catch(e){toast('この端末に保存できませんでした。空き容量を確かめてください',8000);return false}}
 /* 地図に出すもの。候補のうち記録したものは緑の札にし、位置は記録した所にする */
 function marks(){if(!cfg.chosa)return[];const m=new Set(REC.map(r=>r.no));   // 先に描くものほど、札を出すのを優先する
- return REC.map(r=>[px(r.lat,r.lon),'✓'+r.no,'#1B6E3C',r]).concat(V.z>=13.6?CH.filter(c=>!m.has(c.no)).map(c=>[c.p,c.s==='家'?'家':c.no,SI[c.s].c,c]):[])}
+ return REC.map(r=>[px(r.lat,r.lon),'✓'+r.no,'#1B6E3C',r]).concat(V.z>=13.6?CH.filter(c=>!m.has(c.no)&&(!NM||c.s==='道')).map(c=>[c.p,c.s==='家'?'家':c.no,SI[c.s].c,c]):[])}
 let MB=[];
 function paintRec(){MB=[];const big=V.z>=14.6,F=[];cx.font='700 12px "Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif';
  for(const[p,t,c,o]of marks()){const q=toS(p);if(q[0]<-40||q[1]<-20||q[0]>W+40||q[1]>Hh+20)continue;
@@ -433,37 +453,94 @@ function form(r,o){
   if(r)$('fd').onclick=async()=>{if(confirm(f.no+'の記録を消しますか？ 元に戻せません')&&await saveRec(REC.filter(x=>x.id!==f.id))){FM=null;close_();toast('消しました')}}};
  show();if(!NV){P={p:px(f.lat,f.lon),ll:[f.lat,f.lon]};R=null;setFollow(false);go(P.p,15,$('sheet').offsetHeight)}}
 function formPos(){const e=$('fp');if(e&&FM){const f=FM.f;e.innerHTML='升 '+masu(f.lat,f.lon)+'　'+llTxt(f.lat,f.lon)+'<br><span class="sub">'+esc(f.how)+'</span>';if(!NV)P={p:px(f.lat,f.lon),ll:[f.lat,f.lon]}}}
+/* ===== 白地図に道幅を塗る ===== 色と区分は、紙の書き込み図（13_make_kakikomi.py）とそろえる。塗ったものは道順には使わない
+   NU：道の番号 → {k:道の番号, c:[区切りの位置 0〜1], v:[区切りごとの [色の番号, 測った幅] か null], tai, up} */
+const NC=[['2.5m以上','タンク車','#2F7DD1'],['2〜2.5m','ST車','#F08A24'],['1.8〜2m','搬送車','#9A5CC6'],['1.8m未満','徒歩だけ','#2FA36B'],['通れない','崩れなど','#D32F2F']];
+let NM=null,NU=new Map(),MD=[];
+const nuriW=()=>Math.max(3,Math.min(17,7*2**((V.z-15)*.6)));
+const habaC=w=>w>=2.5?0:w>=2?1:w>=1.8?2:3;
+function kire(i,f0,f1){const c=E[i],o=[];let L=0,s=0;for(let q=0;q<c.length-2;q+=2)L+=Math.hypot(c[q+2]-c[q],c[q+3]-c[q+1]);const a=f0*L,b=f1*L;
+ for(let q=0;q<c.length-2;q+=2){const l=Math.hypot(c[q+2]-c[q],c[q+3]-c[q+1]);if(l&&s+l>=a&&s<=b){const P1=t=>o.push(c[q]+(c[q+2]-c[q])*t,c[q+1]+(c[q+3]-c[q+1])*t);if(!o.length)P1(Math.max(0,(a-s)/l));P1(Math.min(1,(b-s)/l))}s+=l}return o}
+const kukan=n=>n.v.map((v,j)=>({v,a:j?n.c[j-1]:0,b:j<n.c.length?n.c[j]:1}));
+const nuriNaga=()=>{let m=0;for(const n of NU.values()){const i=EK.get(n.k);if(i!=null)for(const q of kukan(n))if(q.v)m+=(q.b-q.a)*H.len[i]}return m};
+function paintNuri(a,b){MD=[];const w=nuriW(),kg=[];cx.lineJoin='round';
+ for(const n of NU.values()){const i=EK.get(n.k);if(i==null)continue;const e=E[i];let x0=1e12,y0=1e12,x1=0,y1=0;for(let q=0;q<e.length;q+=2){x0=Math.min(x0,e[q]);x1=Math.max(x1,e[q]);y0=Math.min(y0,e[q+1]);y1=Math.max(y1,e[q+1])}if(x1<a[0]||x0>b[0]||y1<a[1]||y0>b[1])continue;
+  for(const q of kukan(n)){if(q.a)kg.push(kire(i,q.a,q.a));if(!q.v)continue;const c=kire(i,q.a,q.b);line(c);cx.lineCap=q.a||q.b<1?'butt':'round';cx.strokeStyle=NC[q.v[0]][2];cx.lineWidth=w;cx.stroke();if(q.v[1]){const m=kire(i,(q.a+q.b)/2,(q.a+q.b)/2);MD.push([m,q.v[1],(q.b-q.a)*H.len[i]])}}}
+ MD.sort((x,y)=>y[2]-x[2]);cx.lineCap='butt';for(const c of kg)if(c.length){const p=toS(c);cx.beginPath();cx.arc(p[0],p[1],w/2+2,0,7);cx.fillStyle='#fff';cx.fill();cx.strokeStyle='#111';cx.lineWidth=2;cx.stroke()}}
+function nuriMoji(){const o=[];if(V.z>=14.3)for(const[m,t]of MD){const p=toS(m);if(o.some(q=>q[2]===t&&Math.hypot(q[0]-p[0],q[1]-p[1])<90))continue;o.push([p[0],p[1],t]);text(t,p[0],p[1]-nuriW()/2-9,'700 14px','#111')}}
+async function saveNuri(){try{await idb('readwrite',s=>s.put(JSON.stringify([...NU.values()]),'nuri'));return true}catch(e){toast('この端末に保存できませんでした。空き容量を確かめてください',8000);return false}}
+/* 押した所から、両側の分かれ道・行き止まり・区切りまでの道。[道, 何番目の区切りか] の並び */
+function hitotsuzuki(i,j,n){const o=[[i,j]],seen=new Set([i]),yuku=(v,i)=>{for(;;){const a=adj[v];if(a.length!==2)return;const e=a[0]===i?a[1]:a[0];if(seen.has(e)||H.fu[e]&6)return;seen.add(e);const r=NU.get(EI[e]),c=r?r.c.length:0,sk=H.a[e]===v;o.push([e,sk?0:c]);if(c)return;v=sk?H.b[e]:H.a[e];i=e}};
+ if(!j)yuku(H.a[i],i);if(j===n)yuku(H.b[i],i);return o}
+async function nuru(x,y){
+ if(V.z<14)return toast('もう少し拡大してから塗ってください');
+ const p=toW(x,y),g=near(p,24/sc()*mpp(p[1]),0).find(q=>!(H.fu[q.i]&6));if(!g)return toast('白い道の上を押してください',1800);
+ let w='';if(NM.t==='nuru'){w=$('nw').value.normalize('NFKC').trim();if(w&&!(/^\d{1,2}(\.\d+)?$/.test(w)&&+w>0))return toast('幅は、数字だけで入れてください（例 2.3）')}
+ const u=[],utsusu=k=>{const o=NU.get(k);u.push([k,o]);return o?JSON.parse(JSON.stringify(o)):{k,c:[],v:[null]}},oku=n=>{n.tai=cfg.tai;n.up=now();n.c.length||n.v.some(Boolean)?NU.set(n.k,n):NU.delete(n.k)};
+ const o=NU.get(EI[g.i]),nc=o?o.c.length:0;let j=nc?o.c.findIndex(c=>c>g.f):0;if(j<0)j=nc;
+ if(NM.t==='kugiru'){const m=5/H.len[g.i];if(g.f<m||g.f>1-m||nc&&o.c.some(c=>Math.abs(c-g.f)<m))return toast('道の点のすぐ近くです。5mほど離れた所を押してください');
+  let su='';for(const[i,q]of hitotsuzuki(g.i,j,nc)){const n=utsusu(EI[i]);if(n.v[q]&&n.v[q][1]){su=n.v[q][1];n.v[q][1]=''}if(i===g.i){n.c.splice(j,0,+g.f.toFixed(5));n.v.splice(j,0,n.v[j]&&[...n.v[j]])}oku(n)}
+  NM.t='nuru';if(su)toast('区切りました。測った幅 '+su+'m は、当てはまる側に入れ直してください',6000)}
+ else if(NM.t==='kesu'&&!(o&&o.v[j])){if(!nc)return;const n=utsusu(o.k),q=Math.min(j,nc-1);n.c.splice(q,1);n.v.splice(j,1);oku(n)}
+ else for(const[i,q]of hitotsuzuki(g.i,j,nc)){const n=utsusu(EI[i]);n.v[q]=NM.t==='kesu'?null:[NM.k,w];oku(n)}
+ NM.u.push(u);if(NM.u.length>50)NM.u.shift();if(w)$('nw').value='';nuriUI();draw();await saveNuri()}
+function nuriUI(){const w=$('nw')?$('nw').value:'';
+ $('nuri').innerHTML=`<div class="k">${NC.map((c,i)=>`<button data-k="${i}" style="background:${c[2]}" class="${NM.t==='nuru'&&NM.k===i?'on':''}" aria-pressed="${NM.t==='nuru'&&NM.k===i}">${c[0]}<small>${c[1]}</small></button>`).join('')}</div>
+ <div class="t"><label>幅<input id="nw" inputmode="decimal" autocomplete="off" aria-label="測った幅（m）" placeholder="2.3">m</label><button data-t="kugiru" class="${NM.t==='kugiru'?'on':''}">区切る</button><button data-t="kesu" class="${NM.t==='kesu'?'on':''}">消す</button><button id="nu" ${NM.u.length?'':'disabled'}>戻す</button><button id="ne">終える</button></div>`;
+ $('nw').value=w;
+ $('nw').oninput=()=>{const v=+$('nw').value.normalize('NFKC');if(v>0){NM.k=habaC(v);NM.t='nuru';$('nuri').querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('on',+b.dataset.k===NM.k));$('nuri').querySelectorAll('[data-t]').forEach(b=>b.classList.remove('on'))}};
+ $('nw').onkeydown=e=>{if(e.key==='Enter')$('nw').blur()};
+ $('nuri').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{NM.k=+b.dataset.k;NM.t='nuru';$('nw').value='';nuriUI()});
+ $('nuri').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{NM.t=NM.t===b.dataset.t?'nuru':b.dataset.t;nuriUI();if(NM.t==='kugiru')toast('幅が変わる所を押す。そこから先と手前を、別の色で塗れる')});
+ $('nu').onclick=async()=>{for(const[k,o]of NM.u.pop())o?NU.set(k,o):NU.delete(k);nuriUI();draw();await saveNuri()};
+ $('ne').onclick=nuriEnd}
+function nuriStart(){if(NV)return toast('案内を終えてから、塗ってください');close_();NM={k:0,t:'nuru',u:[]};document.body.classList.add('nuru');$('nuri').hidden=false;nuriUI();if(V.z<15){V.z=15;if(M&&masu(...M.ll)!=='範囲外'){V.x=M.p[0];V.y=M.p[1]}clampV()}draw();toast('色を選んで道を押すと、分かれ道まで塗れます。途中で幅が変わる所は「区切る」',5000)}
+function nuriEnd(){NM=null;document.body.classList.remove('nuru');$('nuri').hidden=true;$('nuri').innerHTML='';draw();recSheet()}
+const NKOU=['道幅','通れる車','測った幅（m）','升','長さ（m）','隊名','塗った日時','始まり（%）','終わり（%）','道の番号','WKT'];
+function nuriCsv(){const o=[];for(const n of NU.values()){const i=EK.get(n.k);if(i==null)continue;for(const q of kukan(n))if(q.v){const c=kire(i,q.a,q.b),t=[];for(let j=0;j<c.length;j+=2){const g=geo(c[j],c[j+1]);t.push(g[1].toFixed(7)+' '+g[0].toFixed(7))}const m=kire(i,(q.a+q.b)/2,(q.a+q.b)/2);
+  o.push([NC[q.v[0]][0],q.v[0]<4?NC[q.v[0]][1]:'',q.v[1],masu(...geo(m[0],m[1])),((q.b-q.a)*H.len[i]).toFixed(1),n.tai,n.up,+(q.a*100).toFixed(3),+(q.b*100).toFixed(3),n.k,'LINESTRING ('+t.join(', ')+')'])}}
+ return csvT([NKOU,...o])}
+/* 同じ道を両方で塗っていたら、新しい方にする */
+function nuriYomu(L,h){const g=(l,k)=>(l[h.indexOf(k)]||'').trim(),m=new Map();let ng=0,add=0,upd=0,kawari=0;
+ for(const l of L){const k=g(l,'道の番号'),c=NC.findIndex(c=>c[0]===g(l,'道幅')),[a,b]=['始まり（%）','終わり（%）'].map(t=>+(+g(l,t)/100).toFixed(5));if(!EK.has(k)||c<0||!(a>=0&&b<=1&&b>a)){ng++;continue}(m.get(k)||m.set(k,[]).get(k)).push([a,b,[c,g(l,'測った幅（m）')],g(l,'隊名'),hi(g(l,'塗った日時'))])}
+ for(const[k,q]of m){q.sort((x,y)=>x[0]-y[0]);const n={k,c:[],v:[],tai:q[0][3],up:q.map(x=>x[4]).sort().pop()};let e=0;for(const[a,b,v]of q){if(a>e+1e-6){n.v.push(null);n.c.push(a)}n.v.push(v);if(b<1)n.c.push(b);e=b}if(e<1)n.v.push(null);
+  const o=NU.get(k);if(!o){NU.set(k,n);add++}else if(JSON.stringify([o.c,o.v])!==JSON.stringify([n.c,n.v])){kawari++;if(n.up>o.up){NU.set(k,n);upd++}}}
+ return{ng,add,upd,kawari}}
+
 /* 一覧・取り出し・取り込み */
 const KOU=['番号','種類','図','升','名前','緯度','経度','位置の取り方','調べた日時','隊名',...KO,'メモ','直した日時','記録ID'];
 const row=r=>[r.no,(SI[r.shu]||SI.他).n,r.zu,masu(r.lat,r.lon),r.name,r.lat.toFixed(6),r.lon.toFixed(6),r.how,r.at,r.tai,...KO.map(k=>r.v[k]||''),r.memo,r.up,r.id];
-const csv=()=>'\ufeff'+[KOU,...REC.slice().sort((a,b)=>a.no.localeCompare(b.no,'ja',{numeric:true})).map(row)].map(a=>a.map(v=>{v=String(v==null?'':v);return/[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\r\n')+'\r\n';
+const csvT=a=>'\ufeff'+a.map(a=>a.map(v=>{v=String(v==null?'':v);return/[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\r\n')+'\r\n',csv=()=>csvT([KOU,...REC.slice().sort((a,b)=>a.no.localeCompare(b.no,'ja',{numeric:true})).map(row)]);
 function parseCsv(t){const o=[];let a=[],s='',q=false;t=t.replace(/^\ufeff/,'');for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){s+='"';i++}else q=false}else s+=c}else if(c==='"')q=true;else if(c===','){a.push(s);s=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;a.push(s);o.push(a);a=[];s=''}else s+=c}if(s||a.length){a.push(s);o.push(a)}return o.filter(r=>r.some(v=>v))}
 const hi=s=>{const m=String(s).match(/(\d+)\D(\d+)\D(\d+)\D+(\d+):(\d+)(?::(\d+))?/);return m?m[1]+'-'+[m[2],m[3]].map(v=>v.padStart(2,'0')).join('-')+' '+[m[4],m[5],m[6]||'0'].map(v=>v.padStart(2,'0')).join(':'):''};
-async function yomikomu(files){let add=0,upd=0,ng=0;const a=REC.slice(),kasa=new Set();
+async function yomikomu(files){let add=0,upd=0,ng=0,nr=null;const a=REC.slice(),kasa=new Set();
  for(const fl of files){const b=await fl.arrayBuffer();let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(e){t=new TextDecoder('shift_jis').decode(b)}
-  const L=parseCsv(t),h=L.shift()||[],ix=k=>h.indexOf(k);if(['番号','種類','緯度','経度','記録ID'].some(k=>ix(k)<0)){ng++;continue}
+  const L=parseCsv(t),h=L.shift()||[],ix=k=>h.indexOf(k);if(['道の番号','道幅','始まり（%）','終わり（%）'].every(k=>ix(k)>=0)){const z=nuriYomu(L,h);nr=nr||{ng:0,add:0,upd:0,kawari:0};for(const k in z)nr[k]+=z[k];continue}
+  if(['番号','種類','緯度','経度','記録ID'].some(k=>ix(k)<0)){ng++;continue}
   for(const l of L){const g=k=>ix(k)<0?'':(l[ix(k)]||'').trim(),la=+g('緯度'),lo=+g('経度'),shu=Object.keys(SI).find(k=>SI[k].n===g('種類'))||'他';if(!g('番号')||!g('記録ID')||!(la>20&&la<46&&lo>122&&lo<154)){ng++;continue}
    const v={};for(const k of KO)if(g(k))v[k]=g(k);const r={id:g('記録ID'),no:g('番号'),shu,zu:g('図'),name:g('名前'),lat:la,lon:lo,how:g('位置の取り方'),v,memo:g('メモ'),tai:g('隊名'),at:hi(g('調べた日時')),up:hi(g('直した日時'))};
    const i=a.findIndex(x=>x.id===r.id);if(i<0){if(a.some(x=>x.no===r.no))kasa.add(r.no);a.push(r);add++}else if(r.up>a[i].up){a[i]=r;upd++}}}
- if((add||upd)&&!await saveRec(a))return;recSheet();draw();toast(`${add}件を足し、${upd}件を新しくしました${ng?`。読めなかったもの ${ng}`:''}${kasa.size?`。同じ番号の記録が重なっています（${[...kasa].slice(0,5).join('・')}${kasa.size>5?' ほか':''}）`:''}`,8000)}
-async function dasu(){const n='現地調査_'+(cfg.tai?cfg.tai.replace(/[\\/:*?"<>|\s]/g,'')+'_':'')+now().slice(0,16).replace(/[-:]/g,'').replace(' ','_')+'.csv',f=new File([csv()],n,{type:'text/csv'});
+ if((add||upd)&&!await saveRec(a))return;if(nr&&(nr.add||nr.upd)&&!await saveNuri())return;recSheet();draw();toast((nr?`塗った道：${nr.add}本を足し${nr.kawari?`、両方で塗ってあった${nr.kawari}本は新しい方にし`:''}ました${nr.ng?`。この地図の道に合わないもの ${nr.ng}`:''}\n`:'')+(nr&&!add&&!upd&&!ng?'':`${add}件を足し、${upd}件を新しくしました${ng?`。読めなかったもの ${ng}`:''}${kasa.size?`。同じ番号の記録が重なっています（${[...kasa].slice(0,5).join('・')}${kasa.size>5?' ほか':''}）`:''}`),8000)}
+async function dasu(nuri){const n='現地調査_'+(nuri===1?'道幅_':'')+(cfg.tai?cfg.tai.replace(/[\\/:*?"<>|\s]/g,'')+'_':'')+now().slice(0,16).replace(/[-:]/g,'').replace(' ','_')+'.csv',f=new File([nuri===1?nuriCsv():csv()],n,{type:'text/csv'});
  try{if(navigator.canShare&&navigator.canShare({files:[f]})&&/Android|iPhone|iPad|Macintosh.*Mobile/.test(navigator.userAgent+(navigator.maxTouchPoints>1?' Mobile':''))){await navigator.share({files:[f]});return}}catch(e){if(e.name==='AbortError')return}
  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast('ファイルに保存しました：'+n,6000)}
 function recSheet(){
- sheet(`<h2>現地の記録</h2><div class="sub">この端末に ${REC.length}件${CH.length?`　候補 ${CH.length} のうち ${CH.filter(c=>recOf(c.no)).length} か所が済み`:''}</div>
- <div class="row"><button class="btn p" id="rh">現在地を記録する</button></div>
+ sheet(`<h2>現地の記録</h2><div class="sub">この端末に ${REC.length}件${CH.length?`　候補 ${CH.length} のうち ${CH.filter(c=>recOf(c.no)).length} か所が済み`:''}　塗った道 ${fm(nuriNaga())}</div>
+ <div class="row"><button class="btn p" id="nb">白地図で道幅を塗る</button></div>
+ <div class="row"><button class="btn" id="rh" style="font-size:18px;font-weight:700">現在地を記録する</button></div>
  ${CH.length?`<h3>まだの所（近い順）</h3><div class="chips">${['道','水','施','家'].map(k=>`<button data-c="${k}">${SI[k].n}</button>`).join('')}</div>`:'<div class="warn">この地図データには、調査の番号が入っていません。新しい地図データに入れ替えると出ます（番号なしでも記録できます）。</div>'}
  <ul class="list" id="ls"></ul>
  <h3>記録の一覧</h3><ul class="list" id="lr">${REC.length?REC.slice().sort((a,b)=>b.up<a.up?-1:1).map(r=>`<li><button data-r="${esc(r.id)}"><span>${esc(r.no)}${r.name?' '+esc(r.name):''} <small>${masu(r.lat,r.lon)}・${esc(Object.values(r.v).join('／')||r.memo.slice(0,14))}</small></span><small class="num">${esc(r.up.slice(5,16))}</small></button></li>`).join(''):'<li class="sub" style="padding:8px 0">まだありません</li>'}</ul>
- <h3>まとめる</h3><div class="row"><button class="btn" id="rd" ${REC.length?'':'disabled'}>記録を取り出す<br>（表のファイル CSV）</button><label class="btn">ほかの端末の記録を<br>取り込む<input type="file" id="ri" accept=".csv,text/csv" multiple hidden></label></div>
- <p class="sub" style="margin:8px 0 0">記録はこの端末の中だけにある。端末の故障や機種変更で消えるので、その日のうちに取り出す。外へ送る先は本部内だけにする。</p>
- ${REC.length?'<div class="row"><button class="btn r" id="rx">記録をすべて消す</button></div>':''}`,1);
+ <h3>まとめる</h3><div class="row"><button class="btn" id="rn" ${NU.size?'':'disabled'}>塗った道幅を取り出す<br>（表のファイル CSV）</button></div><div class="row"><button class="btn" id="rd" ${REC.length?'':'disabled'}>記録を取り出す<br>（表のファイル CSV）</button><label class="btn">ほかの端末の記録を<br>取り込む<input type="file" id="ri" accept=".csv,text/csv" multiple hidden></label></div>
+ <p class="sub" style="margin:8px 0 0">記録はこの端末の中だけにある。端末の故障や機種変更で消えるので、その日のうちに取り出す。外へ送る先は本部内だけにする。塗った道幅は、道順にはまだ使われない。</p>
+ ${REC.length?'<div class="row"><button class="btn r" id="rx">記録をすべて消す</button></div>':''}${NU.size?'<div class="row"><button class="btn r" id="ny">塗った道幅をすべて消す</button></div>':''}`,1);
+ $('nb').onclick=nuriStart;$('rn').onclick=()=>dasu(1);if(NU.size)$('ny').onclick=async()=>{if(confirm('塗った道幅をすべて消しますか？ 取り出していないものは、元に戻せません')){NU=new Map();if(await saveNuri()){recSheet();draw()}}};
  $('rh').onclick=()=>{if(!M||Date.now()-M.at>20000){toast('現在地が取れていません。取れてから、もう一度押してください');locate();return}form(null,{ll:M.ll,gps:1,acc:M.acc})};
  $('sheet').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const o=M&&masu(...M.ll)!=='範囲外'?M.p:[V.x,V.y],a=CH.filter(c=>c.s===b.dataset.c&&!recOf(c.no)).map(c=>[dist(o,c.p),c]).sort((x,y)=>x[0]-y[0]).slice(0,15);
   $('ls').innerHTML=a.map(([d,c],i)=>`<li><button data-i="${i}"><span>${esc(c.no)}${c.n?' '+esc(c.n):''} <small>${masu(...c.ll)}・${esc(c.m)}</small></span><b class="num">${fm(d)}</b></button></li>`).join('')||'<li class="sub" style="padding:8px 0">すべて済み</li>';
   $('ls').querySelectorAll('button').forEach(z=>z.onclick=()=>place(candO(a[z.dataset.i][1])))});
  $('sheet').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>form(REC.find(r=>r.id===b.dataset.r)));
- $('rd').onclick=dasu;$('ri').onchange=e=>e.target.files.length&&yomikomu([...e.target.files]);
+ $('rd').onclick=()=>dasu();$('ri').onchange=e=>e.target.files.length&&yomikomu([...e.target.files]);
  if(REC.length)$('rx').onclick=async()=>{if(confirm(`記録${REC.length}件をすべて消しますか？ 取り出していない記録は、元に戻せません`)&&await saveRec([])){recSheet();draw()}}}
 
 /* ===== 案内 ===== */
@@ -512,7 +589,7 @@ $('bLeg').onclick=()=>{const l=(c,w,d,o)=>`<svg width="46" height="16">${o?`<pat
  <h3>そのほか</h3>${[[l('#F4511E',2,'12 4'),'送電線（▲は鉄塔）'],[l('#1F3A8A',2,'9 4'),'市の境'],...(JU.length?[[l('#C80078',2.5),'住宅地図（1:4,000）のページ']]:[])].map(x=>`<div class="lg">${x[0]}${x[1]}</div>`).join('')}<div class="lg">${Object.entries({...PM,'福祉施設':['#7B1FA2','福']}).map(([k,v])=>`<span style="white-space:nowrap"><b style="background:${v[0]};color:#fff;border-radius:4px;padding:1px 5px;font-size:13px">${v[1]}</b> ${k}</span>`).join('　').replace(/^/,'<span style="line-height:2.1">')}</span></div>`,1)};
 $('bSet').onclick=()=>{const t=(k,n)=>`<label class="tg">${n}<input type="checkbox" data-k="${k}" ${cfg[k]?'checked':''}></label>`;
  sheet(`<h2>設定</h2>${t('michi','道の色分け')}${t('masu','300mの升')}${JU.length?t('jutaku','住宅地図のページ'):''}${t('shisetsu','水利・施設')}${t('sen','送電線・鉄塔')}${t('chosa','調査の番号・記録')}${t('voice','音声案内')}
- <h3>地図データ</h3><div class="sub">${esc(H.shi)}　${esc(H.made)} 作成</div><div class="row"><label class="btn">新しい地図データに入れ替える<input type="file" id="f2" hidden></label></div><div class="row"><button class="btn r" id="del">この端末から地図データを消す</button></div><p class="sub" style="margin:4px 0 0">現地の記録は消えません（消すときは「記録」の画面から）。</p><p class="sub" id="m2"></p>
+ <h3>地図データ</h3><div class="sub">${esc(H.shi)}　${esc(H.made)} 作成</div><div class="row"><label class="btn">新しい地図データに入れ替える<input type="file" id="f2" hidden></label></div><div class="row"><button class="btn r" id="del">この端末から地図データを消す</button></div><p class="sub" style="margin:4px 0 0">現地の記録と塗った道幅は消えません（消すときは「記録」の画面から）。</p><p class="sub" id="m2"></p>
  <h3>使うときの注意</h3><ul class="sub" style="padding-left:1.2em;margin:4px 0"><li>地図データは本部内だけで使い、外へ配らない。</li><li>道順は道幅だけで選んだ目安。ゲート・一方通行・坂・曲がり角・橋の強さ・崩れは見ていない。</li>${H.jutaku_hosoku?`<li>${esc(H.jutaku_hosoku)}。</li>`:''}<li>山の中では現在地が数十mずれることがある（±の数字を見る）。</li><li>画面を消すか別のアプリに移ると、案内は止まる。</li><li>「Googleマップ」を押すと通信が要り、行き先の緯度経度が Google に渡る。ほかの機能は通信しない。</li></ul>
  <h3>出典</h3><div class="sub">${H.shutten.map(esc).join('<br>')}</div>`,1);
  $('sheet').querySelectorAll('[data-k]').forEach(b=>b.onchange=()=>{cfg[b.dataset.k]=b.checked;save();voiceUI();draw()});
@@ -523,7 +600,7 @@ addEventListener('resize',resize);
 // 画面（探す・道順など）を開いている間も、縮尺と出典が隠れない所へ動かす
 new ResizeObserver(()=>{const s=$('sheet'),r=$('ruler').style,w=s.offsetWidth,h=s.offsetHeight,yoko=w&&w<innerWidth-20;
  r.bottom=h&&!yoko?h+4+'px':'';r.left=yoko?w+8+'px':'';r.zIndex=h?11:''}).observe($('sheet'));
-(async()=>{resize();try{REC=JSON.parse(await idb('readonly',s=>s.get('kiroku'))||'[]')}catch(e){toast('前の記録を読み込めませんでした',8000)}let b=null;try{b=await idb('readonly',s=>s.get('data'))}catch(e){}
+(async()=>{resize();try{REC=JSON.parse(await idb('readonly',s=>s.get('kiroku'))||'[]')}catch(e){toast('前の記録を読み込めませんでした',8000)}try{NU=new Map(JSON.parse(await idb('readonly',s=>s.get('nuri'))||'[]').map(n=>[n.k,n]))}catch(e){toast('塗った道幅を読み込めませんでした',8000)}let b=null;try{b=await idb('readonly',s=>s.get('data'))}catch(e){}
  if(b)try{open_(b);draw();return}catch(e){$('fmsg').textContent=e.message}$('first').hidden=false})();
 if('serviceWorker'in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
